@@ -66,8 +66,9 @@ can add themselves on a set-up tablet. You rarely need to edit this tab by hand.
 | sam@nelsonlakeshops.co.nz | sam | Sam Wilson | User | | TRUE | |
 
 - `UserEmail`: identifies the person behind the scenes and links their records.
-  Don't change it once they've recorded data. People who add themselves on a
-  tablet without an email get an ID like `sam.wilson@workers.hopfarm`.
+  Don't change it once they've recorded data. It's optional: people added
+  without an email (in Manage Users or with "I'm new here") get an ID like
+  `sam@workers.hopfarm`.
 - `Username`: for signing in with a code; must be unique.
 - `FullName`: their real name, shown in the app, the name list and exports.
 - `Role`: the person's level, lowest first:

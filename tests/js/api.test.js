@@ -898,3 +898,18 @@ test('Trainees: Mite Monitoring only, pick their name on a tablet; new self-adde
   assert.equal(s.user.AccessCode, '', 'no code needed');
   assert.deepEqual(s.user.Sections, ['Mites'], 'Trainees get Mite Monitoring only');
 });
+
+test('adding a person: email is optional (an ID is made from the username)', () => {
+  const g = createSeededGas({ split: true });
+  const save = (user) => g.post({ action: 'saveUser', ...ADMIN, isNew: true, user });
+  let r = save({ UserEmail: '', Username: 'mere', FullName: 'Mere Smith', Role: 'Trainee' });
+  assert.equal(r.ok, true, r.error);
+  assert.equal(r.user.UserEmail, 'mere@workers.hopfarm');
+  // Same username can't be reused; a different person with a similar ID gets a number.
+  assert.match(save({ UserEmail: '', Username: 'mere', FullName: 'Mere Two' }).error, /already taken/);
+  g.addRow('Users', { UserEmail: 'tom@workers.hopfarm', Username: 'tommy', FullName: 'Tom Old', Role: 'User', Active: true }, g.setup);
+  r = save({ UserEmail: '', Username: 'tom', FullName: 'Tom New', Role: 'User' });
+  assert.equal(r.ok, true, r.error);
+  assert.equal(r.user.UserEmail, 'tom2@workers.hopfarm');
+  assert.match(save({ UserEmail: 'not-an-email', Username: 'xx', FullName: 'X' }).error, /valid email address, or leave it blank/);
+});

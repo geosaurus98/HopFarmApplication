@@ -685,8 +685,17 @@ function saveUser_(admin, input, isNew) {
   lock.waitLock(30000);
   try {
     const table = openTable_('Users');
-    const email = String(input.UserEmail || '').trim().toLowerCase();
-    if (!EMAIL_RE.test(email)) throw new Error('Enter a valid email address.');
+    let email = String(input.UserEmail || '').trim().toLowerCase();
+    // Email is optional for new people: it's only their ID. Without one they get
+    // an ID made from their username (like people who add themselves on a tablet).
+    if (!email && isNew) {
+      const uname = String(input.Username || '').trim().toLowerCase();
+      if (!USERNAME_RE.test(uname)) throw new Error('Username: 2–40 characters, letters, numbers, dots, dashes or underscores only, no spaces.');
+      const used = new Set(table.rows.map(r => String(r.UserEmail || '').trim().toLowerCase()));
+      email = uname + '@workers.hopfarm';
+      for (let n = 2; used.has(email); n++) email = uname + n + '@workers.hopfarm';
+    }
+    if (!EMAIL_RE.test(email)) throw new Error('Enter a valid email address, or leave it blank.');
     const same = r => String(r.UserEmail || '').trim().toLowerCase() === email;
     const existing = table.rows.filter(same)[0];
     if (isNew && existing) throw new Error('A user with this email already exists.');
