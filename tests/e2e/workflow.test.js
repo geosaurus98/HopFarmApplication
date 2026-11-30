@@ -336,7 +336,7 @@ test('shared tablet: collect offline, analyse leaf by leaf, complete, admin repo
     assert.deepEqual(await page.$$eval('#Role option', (o) => o.map((x) => x.value)), ['Trainee', 'User', 'Admin', 'Owner']);
     await page.fill('#FullName', 'Sam Wilson');
     assert.equal(await page.inputValue('#Username'), 'sam');
-    await page.fill('#UserEmail', 'sam@farm.nz');
+    // No email needed: an ID is made from the username.
     await page.selectOption('#Role', 'User');
     await page.click('button:has-text("Add person")');
     await page.waitForSelector('#noCodeNote');
@@ -356,6 +356,7 @@ test('shared tablet: collect offline, analyse leaf by leaf, complete, admin repo
     // Sam now taps his name.
     await pickName('Sam Wilson');
     assert.ok(await page.isVisible('text=Sam Wilson · User'));
+    assert.ok(g.table('Users').some((u) => u.FullName === 'Sam Wilson' && u.UserEmail === 'sam@workers.hopfarm'));
 
     // "I'm new here" on the tablet.
     await page.goto(`${url}/#/switch`);
