@@ -16,6 +16,8 @@
 // ---------------------------------------------------------------------------
 const SCHEMA = {
   Users: ['UserEmail', 'Username', 'FullName', 'Role', 'Sections', 'Active', 'AccessCode', 'CreatedAt', 'UpdatedAt'],
+  // Shared tablets an admin/owner has set up, so workers can sign in by picking their name.
+  Devices: ['DeviceID', 'DeviceName', 'TokenHash', 'AddedBy', 'AddedAt', 'Active'],
   BlockVarieties: ['BlockVarietyID', 'Block', 'Variety', 'AreaHa', 'Active', 'Notes', 'UpdatedAt'],
   Samples: [
     'SampleID', 'SampleNumber', 'CollectionDate', 'Season', 'CollectorEmail',
@@ -29,10 +31,14 @@ const SCHEMA = {
     'LeafAnalysisID', 'SampleID', 'LeafNumber', 'AnalystEmail', 'AnalysisDateTime',
     'TetranychusCount', 'PhytoseiulusCount', 'TwoSpotEggCount', 'PredatorEggCount',
     'OtherBeneficialCount', 'OtherBeneficialDescription', 'LeafComment', 'LeafPhoto',
-    'Deleted', 'CreatedAt', 'UpdatedAt', 'LastModifiedBy'
+    'Deleted', 'CreatedAt', 'UpdatedAt', 'LastModifiedBy',
+    // Added Nov 2026: dead / eaten counts, and each beneficial type (their sum is OtherBeneficialCount).
+    'DeadTetranychusCount', 'EatenTwoSpotEggCount',
+    'LadybirdStethorusCount', 'LadybirdOtherCount', 'LacewingCount', 'PredatoryThripsCount', 'PredatoryMidgeCount',
+    'SpiderCount', 'BeneficialOtherCount'
   ],
   AuditLog: ['AuditID', 'TableName', 'RowID', 'ChangedBy', 'ChangedAt', 'Summary'],
-  HelpReference: ['HelpID', 'Category', 'Title', 'Description', 'Image', 'SortOrder'],
+  HelpReference: ['HelpID', 'Category', 'Title', 'Description', 'Image', 'SortOrder', 'Section'],
   // Plant Health: one row per bay (7 plants between two posts) per visit.
   PlantChecks: [
     'CheckID', 'RecordNumber', 'Season', 'InspectionDate', 'InspectionTime', 'InspectorEmail',
@@ -69,7 +75,7 @@ const PLANT_OPTIONS = {
     'Cone Development & Maturation',
     'Harvest Ready'
   ],
-  OverallBineHealth: ['Vigorous', 'Stunted', 'Pale/Chlorotic'],
+  OverallBineHealth: ['Vigorous', 'Normal', 'Stunted', 'Pale/Chlorotic'],
   LeafSize: ['Small', 'Medium', 'Large'],
   LeafDamage: ['Chewing', 'Dark Spotting', 'Light Spotting', 'Vein Staining', 'Curling']
 };
@@ -82,7 +88,7 @@ const LEAF_COLOUR_STEPS = 7;
 // written to that sheet; everything else stays in this (Mite Monitoring)
 // sheet. Until then, everything is in this sheet.
 // ---------------------------------------------------------------------------
-const SETUP_TABLES = ['Users', 'BlockVarieties', 'HelpReference'];
+const SETUP_TABLES = ['Users', 'Devices', 'BlockVarieties', 'HelpReference'];
 const SETUP_SHEET_PROP = 'SETUP_SHEET_ID';
 const PLANT_TABLES = ['PlantChecks'];
 const PLANT_SHEET_PROP = 'PLANT_SHEET_ID';
@@ -122,11 +128,11 @@ function ssFor_(table) {
 
 const KEYS = {
   Users: 'UserEmail', BlockVarieties: 'BlockVarietyID', Samples: 'SampleID',
-  LeafAnalysis: 'LeafAnalysisID', AuditLog: 'AuditID', HelpReference: 'HelpID', PlantChecks: 'CheckID'
+  LeafAnalysis: 'LeafAnalysisID', AuditLog: 'AuditID', HelpReference: 'HelpID', PlantChecks: 'CheckID', Devices: 'DeviceID'
 };
 
 const DATE_COLUMNS = ['CollectionDate', 'InspectionDate'];
-const DATETIME_COLUMNS = ['CreatedAt', 'UpdatedAt', 'AnalysisStartedAt', 'AnalysisCompletedAt',
+const DATETIME_COLUMNS = ['CreatedAt', 'UpdatedAt', 'AnalysisStartedAt', 'AnalysisCompletedAt', 'AddedAt',
   'AnalysisDateTime', 'ChangedAt'];
 const BOOL_COLUMNS = ['Active', 'Deleted'];
 
@@ -144,13 +150,37 @@ const STATUS = {
   CANCELLED: 'Cancelled'
 };
 const STATUS_LIST = [STATUS.DRAFT, STATUS.AWAITING, STATUS.IN_PROGRESS, STATUS.COMPLETE, STATUS.CANCELLED];
-const ROLES = ['Collector', 'Analyst', 'Administrator'];
+/**
+ * User  — collects and analyses samples, does plant checks; reopens their own analyses (31 days).
+ * Admin — User + all completed / all samples, reports, exports, corrections.
+ * Owner — Admin + people, access codes and tablets.
+ */
+// Levels, lowest first. Trainee: Mite Monitoring only. User: the sections they're given.
+// Admin: everything plus reports. Owner: also people, codes and tablets.
+const ROLES = ['Trainee', 'User', 'Admin', 'Owner'];
+/** Trainees and Users pick their name on a set-up tablet; Admins and Owners use a code. */
+function isWorkerRole_(r) { const n = normalizeRole_(r); return n === 'Trainee' || n === 'User'; }
+/** Earlier role names, upgraded automatically. */
+const LEGACY_ROLES = { Collector: 'User', Analyst: 'User', Administrator: 'Owner' };
+
+/** Role as stored, tidied: any capitalisation, extra spaces and old names are accepted. */
+function normalizeRole_(role) {
+  const r = String(role || '').trim().toLowerCase();
+  const all = ROLES.concat(Object.keys(LEGACY_ROLES));
+  const hit = all.filter(x => x.toLowerCase() === r)[0];
+  return hit ? (LEGACY_ROLES[hit] || hit) : String(role || '').trim();
+}
 
 const COUNT_FIELDS = ['TetranychusCount', 'PhytoseiulusCount', 'TwoSpotEggCount',
   'PredatorEggCount', 'OtherBeneficialCount'];
+/** Counts added later: may be blank on older leaves. */
+const EXTRA_COUNT_FIELDS = ['DeadTetranychusCount', 'EatenTwoSpotEggCount'];
+const BENEFICIAL_FIELDS = ['LadybirdStethorusCount', 'LadybirdOtherCount', 'LacewingCount', 'PredatoryThripsCount',
+  'PredatoryMidgeCount', 'SpiderCount', 'BeneficialOtherCount'];
 
 const HIGH_COUNT_THRESHOLD = 100;   // per-leaf count that is flagged for review
 const STALE_ANALYSIS_DAYS = 7;      // "In Progress" longer than this is flagged
+const AWAITING_ALERT_DAYS = 3;      // waiting for analysis longer than this is flagged
 
 // ---------------------------------------------------------------------------
 // Calculations — identical to app/js/logic.js and tools/leaf_target.py
@@ -198,6 +228,10 @@ function onOpen() {
     .addItem('Build sample summary (one row per sample)', 'buildSampleSummary')
     .addItem('Run data quality report', 'buildDataQualityReport')
     .addSeparator()
+    .addItem('Back up now', 'backUpNow')
+    .addItem('Turn on weekly backup', 'enableWeeklyBackup')
+    .addItem('Turn off weekly backup', 'disableWeeklyBackup')
+    .addSeparator()
     .addItem('Repair / extend workbook structure', 'setupHopFarmWorkbook')
     .addItem('Build plant checks export', 'buildPlantExport')
     .addSeparator()
@@ -205,6 +239,7 @@ function onOpen() {
     .addItem('Connect Plant Health sheet…', 'connectPlantSheet')
     .addSeparator()
     .addItem('Set up as TEST copy…', 'setUpTestCopy')
+    .addItem('Link copied sheets (moving Google account)…', 'linkCopiedSheets')
     .addItem('Show which sheets this script uses', 'showConnections')
     .addToUi();
 }
@@ -339,7 +374,7 @@ function migrateUsers_(sh) {
   if (!sh || sh.getLastRow() < 2) return;
   const headers = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0];
   const col = h => headers.indexOf(h);
-  const iEmail = col('UserEmail'), iUser = col('Username'), iFull = col('FullName'), iOld = col('UserName');
+  const iEmail = col('UserEmail'), iUser = col('Username'), iFull = col('FullName'), iOld = col('UserName'), iRole = col('Role');
   if (iUser === -1 || iFull === -1) return;
   const range = sh.getRange(2, 1, sh.getLastRow() - 1, headers.length);
   const rows = range.getValues();
@@ -347,6 +382,7 @@ function migrateUsers_(sh) {
   let changed = false;
   rows.forEach(r => {
     if (!String(r[iEmail]).trim()) return;
+    if (iRole !== -1 && LEGACY_ROLES[String(r[iRole]).trim()]) { r[iRole] = LEGACY_ROLES[String(r[iRole]).trim()]; changed = true; }
     if (!String(r[iFull]).trim()) {
       const old = iOld === -1 ? '' : String(r[iOld]).trim();
       if (old) { r[iFull] = old; changed = true; }
@@ -371,7 +407,7 @@ function defaultUsers_() {
   const me = Session.getActiveUser().getEmail();
   const now = new Date();
   return me ? [{
-    UserEmail: me, Username: usernameFromEmail_(me), FullName: me.split('@')[0], Role: 'Administrator', Active: true,
+    UserEmail: me, Username: usernameFromEmail_(me), FullName: me.split('@')[0], Role: 'Owner', Active: true,
     AccessCode: newAccessCode_(), CreatedAt: now, UpdatedAt: now
   }] : [];
 }
@@ -541,7 +577,9 @@ const LEAF_EXPORT_HEADERS = [
   'SampleID', 'SampleNumber', 'Season', 'CollectionDate', 'WeekStarting', 'Collector', 'Block',
   'Variety', 'AreaHa', 'TargetLeafCount', 'LeafNumber', 'Analyst', 'AnalysisDateTime',
   'PhytoseiulusCount', 'TetranychusCount', 'PredatorEggCount', 'TwoSpotEggCount',
-  'OtherBeneficialCount', 'OtherBeneficialDescription', 'LeafComment', 'SampleComments',
+  'DeadTetranychusCount', 'EatenTwoSpotEggCount', 'OtherBeneficialCount',
+  'LadybirdStethorusCount', 'LadybirdOtherCount', 'LacewingCount', 'PredatoryThripsCount', 'PredatoryMidgeCount',
+  'SpiderCount', 'BeneficialOtherCount', 'OtherBeneficialDescription', 'LeafComment', 'SampleComments',
   'AnalysisComments', 'SampleStatus', 'SamplePhoto1', 'SamplePhoto2', 'LeafPhoto'
 ];
 
@@ -550,7 +588,7 @@ const SUMMARY_HEADERS = [
   'Status', 'TargetLeafCount', 'LeavesAnalysed', 'BelowTarget',
   'TotalTwoSM', 'AvgTwoSMPerLeaf', 'TotalPP', 'AvgPPPerLeaf',
   'TotalTwoSMEggs', 'TotalPredatorEggs', 'TotalOtherBeneficial',
-  'PredatorToPestRatio', 'LeavesWithTwoSM', 'PctLeavesWithTwoSM', 'EarlyCompletionReason'
+  'PredatorToPestRatio', 'LeavesWithTwoSM', 'PctLeavesWithTwoSM', 'TotalDead2SM', 'TotalEaten2SMEggs', 'EarlyCompletionReason'
 ];
 
 function userNames_() {
@@ -594,9 +632,11 @@ function leafExportRows_(filter) {
         s.Block, s.Variety, s.AreaHaAtCollection, s.TargetLeafCount, l.LeafNumber,
         nameOf_(names, l.AnalystEmail), localDateTime_(l.AnalysisDateTime),
         l.PhytoseiulusCount, l.TetranychusCount, l.PredatorEggCount, l.TwoSpotEggCount,
-        l.OtherBeneficialCount, l.OtherBeneficialDescription, l.LeafComment, s.SampleComments,
+        l.DeadTetranychusCount === undefined ? '' : l.DeadTetranychusCount,
+        l.EatenTwoSpotEggCount === undefined ? '' : l.EatenTwoSpotEggCount,
+        l.OtherBeneficialCount].concat(BENEFICIAL_FIELDS.map(f => (l[f] === undefined ? '' : l[f])), [ l.OtherBeneficialDescription, l.LeafComment, s.SampleComments,
         s.AnalysisComments, s.Status, s.SamplePhoto1, s.SamplePhoto2, l.LeafPhoto
-      ];
+      ]);
     });
 }
 
@@ -618,7 +658,8 @@ function sampleSummaryRows_(filter) {
         s.TargetLeafCount, n, n < Number(s.TargetLeafCount) ? 'YES' : 'NO',
         tsm, n ? round_(tsm / n) : '', pp, n ? round_(pp / n) : '',
         sum('TwoSpotEggCount'), sum('PredatorEggCount'), sum('OtherBeneficialCount'),
-        tsm ? round_(pp / tsm) : '', infested, n ? round_(infested / n) : '', s.EarlyCompletionReason
+        tsm ? round_(pp / tsm) : '', infested, n ? round_(infested / n) : '',
+        sum('DeadTetranychusCount'), sum('EatenTwoSpotEggCount'), s.EarlyCompletionReason
       ];
     });
 }
@@ -630,7 +671,7 @@ const PLANT_EXPORT_HEADERS = [
   'RecordNumber', 'Season', 'InspectionDate', 'WeekStarting', 'InspectionTime', 'Inspector',
   'Block', 'Variety', 'Row', 'Bay',
   'BineHealth', 'CoirStatus', 'WeedPressure', 'GrassLength', 'TrellisIntegrity', 'IrrigationLeaks',
-  'GrowthStage', 'BinesTrained', 'AvgBineHeightCm', 'MaxBineHeightCm',
+  'GrowthStage', 'BinesOnString', 'AvgBineHeightCm', 'MaxBineHeightCm',
   'InternodeUnder1mCm', 'Internode1to2mCm', 'Internode2to3mCm', 'AvgLateralLengthCm',
   'SnappedTipsBine', 'SnappedTipsLateral', 'OverallBineHealth', 'LeafColour', 'LeafSize', 'LeafDamage',
   'Comments', 'OverviewPhoto', 'LeafPhoto1', 'LeafPhoto2', 'CheckID'
@@ -649,6 +690,7 @@ function plantExportRows_(filter) {
         if (h === 'InspectionDate') return d;
         if (h === 'WeekStarting') return weekStarting(d);
         if (h === 'Inspector') return nameOf_(names, c.InspectorEmail);
+        if (h === 'BinesOnString') return c.BinesTrained === undefined ? '' : c.BinesTrained; // stored as BinesTrained
         return c[h] === undefined ? '' : c[h];
       });
     });
@@ -663,6 +705,7 @@ function buildPlantExport() {
 
 /** Sections this user can use. Blank = all sections. */
 function userSections_(u) {
+  if (normalizeRole_(u.Role) === 'Trainee') return ['Mites'];
   const raw = String(u.Sections || '').split(',').map(x => x.trim()).filter(Boolean);
   const valid = raw.filter(x => SECTIONS.indexOf(x) !== -1);
   return valid.length ? valid : SECTIONS.slice();
@@ -706,14 +749,27 @@ function buildDataQualityReport() {
     dataQualityIssues_()).activate();
 }
 
+/** For the sheet report: [Severity, Table, RowID, Record, Issue] rows. */
 function dataQualityIssues_() {
+  return dataQualityList_().map(o => [o.severity, o.table, o.rowId, o.record, o.issue]);
+}
+
+/**
+ * Everything worth an admin's attention, most serious first:
+ * { severity: ERROR|WARN|INFO, table, rowId, record, issue, sampleId }.
+ * sampleId links the issue to a sample in the app where there is one.
+ */
+function dataQualityList_() {
   const samples = readTable_('Samples');
   const leaves = liveLeaves_();
   const blocks = readTable_('BlockVarieties');
   const leavesBySample = groupBy_(leaves, 'SampleID');
   const sampleIds = new Set(samples.map(s => s.SampleID));
+  const sampleById = samples.reduce((m, s) => { m[s.SampleID] = s; return m; }, {});
   const issues = [];
-  const add = (sev, table, id, label, issue) => issues.push([sev, table, id, label, issue]);
+  const add = (sev, table, id, label, issue, sampleId) => issues.push({
+    severity: sev, table: table, rowId: id, record: label, issue: issue, sampleId: sampleId || ''
+  });
   const now = new Date();
 
   const usernames = {};
@@ -734,46 +790,52 @@ function dataQualityIssues_() {
     const label = 'Bag ' + s.SampleNumber + ' · ' + s.Block + ' - ' + s.Variety;
     const n = (leavesBySample[s.SampleID] || []).length;
     ['SampleNumber', 'CollectionDate', 'CollectorEmail', 'BlockVarietyID', 'TargetLeafCount', 'Status']
-      .forEach(f => { if (s[f] === '' || s[f] === null) add('ERROR', 'Samples', s.SampleID, label, f + ' is blank'); });
+      .forEach(f => { if (s[f] === '' || s[f] === null) add('ERROR', 'Samples', s.SampleID, label, f + ' is blank', s.SampleID); });
     if (s.TargetLeafCount !== '' && Number(s.TargetLeafCount) !== requiredLeaves(s.AreaHaAtCollection)) {
-      add('WARN', 'Samples', s.SampleID, label, 'TargetLeafCount does not match AreaHaAtCollection');
+      add('WARN', 'Samples', s.SampleID, label, 'TargetLeafCount does not match AreaHaAtCollection', s.SampleID);
     }
-    if (s.Status === STATUS.COMPLETE && n === 0) add('ERROR', 'Samples', s.SampleID, label, 'Marked complete with no leaf records');
+    if (s.Status === STATUS.COMPLETE && n === 0) add('ERROR', 'Samples', s.SampleID, label, 'Marked complete with no leaf records', s.SampleID);
     if (s.Status === STATUS.COMPLETE && s.ActualLeafCount !== '' && Number(s.ActualLeafCount) !== n) {
-      add('WARN', 'Samples', s.SampleID, label, 'ActualLeafCount (' + s.ActualLeafCount + ') differs from leaf records (' + n + ') — leaves edited after completion?');
+      add('WARN', 'Samples', s.SampleID, label, 'ActualLeafCount (' + s.ActualLeafCount + ') differs from leaf records (' + n + ') — leaves edited after completion?', s.SampleID);
     }
     if (s.Status === STATUS.COMPLETE && n < Number(s.TargetLeafCount)) {
-      add('INFO', 'Samples', s.SampleID, label, 'Completed below target (' + n + ' of ' + s.TargetLeafCount + ')' + (s.EarlyCompletionReason ? ' — ' + s.EarlyCompletionReason : ' — no reason given'));
+      add('INFO', 'Samples', s.SampleID, label, 'Completed below target (' + n + ' of ' + s.TargetLeafCount + ')' + (s.EarlyCompletionReason ? ' — ' + s.EarlyCompletionReason : ' — no reason given'), s.SampleID);
     }
     if (s.Status === STATUS.IN_PROGRESS && s.AnalysisStartedAt &&
         (now - new Date(s.AnalysisStartedAt)) / 86400000 > STALE_ANALYSIS_DAYS) {
-      add('WARN', 'Samples', s.SampleID, label, 'Analysis in progress for more than ' + STALE_ANALYSIS_DAYS + ' days');
+      add('WARN', 'Samples', s.SampleID, label, 'Analysis in progress for more than ' + STALE_ANALYSIS_DAYS + ' days', s.SampleID);
     }
-    if (s.Status === STATUS.AWAITING && n > 0) add('WARN', 'Samples', s.SampleID, label, 'Has leaf records but status is still Awaiting Analysis');
+    if (s.Status === STATUS.AWAITING && s.CollectionDate instanceof Date) {
+      const days = Math.floor((now - s.CollectionDate) / 86400000);
+      if (days > AWAITING_ALERT_DAYS) add('WARN', 'Samples', s.SampleID, label, 'Waiting for analysis for ' + days + ' days', s.SampleID);
+    }
+    if (s.Status === STATUS.AWAITING && n > 0) add('WARN', 'Samples', s.SampleID, label, 'Has leaf records but status is still Awaiting Analysis', s.SampleID);
     if (s.Status !== STATUS.CANCELLED) {
       const key = s.Season + '|' + s.SampleNumber;
-      if (seen[key]) add('WARN', 'Samples', s.SampleID, label, 'Bag number also used by sample ' + seen[key] + ' in season ' + s.Season);
+      if (seen[key]) add('WARN', 'Samples', s.SampleID, label, 'Bag number also used by another sample in season ' + s.Season, s.SampleID);
       else seen[key] = s.SampleID;
     }
   });
 
   const leafKeys = {};
   leaves.forEach(l => {
-    const label = 'Sample ' + l.SampleID + ' · Leaf ' + l.LeafNumber;
+    const owner = sampleById[l.SampleID];
+    const label = (owner ? 'Bag ' + owner.SampleNumber + ' · ' + owner.Block + ' - ' + owner.Variety : 'Sample ' + l.SampleID) + ' · Leaf ' + l.LeafNumber;
+    const sid = owner ? l.SampleID : '';
     if (!sampleIds.has(l.SampleID)) add('ERROR', 'LeafAnalysis', l.LeafAnalysisID, label, 'Leaf belongs to a sample that does not exist');
     const key = l.SampleID + '|' + l.LeafNumber;
-    if (leafKeys[key]) add('ERROR', 'LeafAnalysis', l.LeafAnalysisID, label, 'Duplicate leaf number within sample (also ' + leafKeys[key] + ')');
+    if (leafKeys[key]) add('ERROR', 'LeafAnalysis', l.LeafAnalysisID, label, 'Leaf number ' + l.LeafNumber + ' recorded twice in this sample (two tablets?)', sid);
     else leafKeys[key] = l.LeafAnalysisID;
     COUNT_FIELDS.forEach(c => {
       const v = l[c];
-      if (v === '' || v === null) add('ERROR', 'LeafAnalysis', l.LeafAnalysisID, label, c + ' is blank');
-      else if (Number(v) < 0 || Number(v) !== Math.floor(Number(v))) add('ERROR', 'LeafAnalysis', l.LeafAnalysisID, label, c + ' is not a non-negative whole number');
-      else if (Number(v) > HIGH_COUNT_THRESHOLD) add('INFO', 'LeafAnalysis', l.LeafAnalysisID, label, c + ' is unusually high (' + v + ')');
+      if (v === '' || v === null) add('ERROR', 'LeafAnalysis', l.LeafAnalysisID, label, c + ' is blank', sid);
+      else if (Number(v) < 0 || Number(v) !== Math.floor(Number(v))) add('ERROR', 'LeafAnalysis', l.LeafAnalysisID, label, c + ' is not a non-negative whole number', sid);
+      else if (Number(v) > HIGH_COUNT_THRESHOLD) add('INFO', 'LeafAnalysis', l.LeafAnalysisID, label, c + ' is unusually high (' + v + ')', sid);
     });
   });
 
   const order = { ERROR: 0, WARN: 1, INFO: 2 };
-  issues.sort((a, b) => order[a[0]] - order[b[0]]);
+  issues.sort((a, b) => order[a.severity] - order[b.severity]);
   return issues;
 }
 
@@ -981,4 +1043,195 @@ function connectionsSummary_() {
 
 function showConnections() {
   SpreadsheetApp.getUi().alert('Hop Farm sheets', connectionsSummary_(), SpreadsheetApp.getUi().ButtonSet.OK);
+}
+
+// ---------------------------------------------------------------------------
+// Weekly backup
+// Every week (Sunday ~2am), an Excel copy of each Hop Farm spreadsheet (this one,
+// Users & Setup and Plant Health when connected) is saved in the Drive folder
+// "Hop Farm Backups". The last BACKUP_KEEP copies of each are kept; older ones go
+// to the Drive bin (recoverable for 30 days). Excel copies carry no script, so a
+// backup can never act as a server, and they open straight in Excel.
+// ---------------------------------------------------------------------------
+const BACKUP_FOLDER_NAME = 'Hop Farm Backups';
+const BACKUP_KEEP = 12;
+const BACKUP_PROP = 'LAST_BACKUP';
+const BACKUP_FOLDER_PROP = 'BACKUP_FOLDER_ID';
+const BACKUP_HANDLER = 'runWeeklyBackup';
+const BACKUP_OVERDUE_DAYS = 8;
+
+function backupBooks_() {
+  return [SpreadsheetApp.getActive(), setupSs_(), linkedSs_('plant')].filter(Boolean);
+}
+
+function backupFolder_() {
+  const props = PropertiesService.getScriptProperties();
+  const id = props.getProperty(BACKUP_FOLDER_PROP);
+  if (id) {
+    try { return DriveApp.getFolderById(id); } catch (e) { /* recreated below */ }
+  }
+  const it = DriveApp.getFoldersByName(BACKUP_FOLDER_NAME);
+  const folder = it.hasNext() ? it.next() : DriveApp.createFolder(BACKUP_FOLDER_NAME);
+  props.setProperty(BACKUP_FOLDER_PROP, folder.getId());
+  return folder;
+}
+
+/** Saves the backups and returns a short summary. Records the result for the app. */
+function runBackup_() {
+  const props = PropertiesService.getScriptProperties();
+  const now = new Date();
+  try {
+    const folder = backupFolder_();
+    const stamp = Utilities.formatDate(now, tz_(), 'yyyy-MM-dd');
+    const token = ScriptApp.getOAuthToken();
+    const saved = backupBooks_().map(book => {
+      const res = UrlFetchApp.fetch('https://docs.google.com/spreadsheets/d/' + book.getId() + '/export?format=xlsx',
+        { headers: { Authorization: 'Bearer ' + token }, muteHttpExceptions: true });
+      if (res.getResponseCode() !== 200) throw new Error('Could not export "' + book.getName() + '" (HTTP ' + res.getResponseCode() + ').');
+      const name = book.getName() + ' – backup ' + stamp + '.xlsx';
+      folder.createFile(res.getBlob().setName(name));
+      return name;
+    });
+    const removed = pruneBackups_(folder);
+    props.setProperty(BACKUP_PROP, JSON.stringify({ at: now.toISOString(), ok: true, files: saved.length }));
+    return 'Saved in Drive → ' + BACKUP_FOLDER_NAME + ':\n• ' + saved.join('\n• ') +
+      (removed ? '\n\n' + removed + ' older backup' + (removed === 1 ? '' : 's') + ' moved to the bin (kept: last ' + BACKUP_KEEP + ').' : '');
+  } catch (e) {
+    props.setProperty(BACKUP_PROP, JSON.stringify({ at: now.toISOString(), ok: false, error: String(e.message || e) }));
+    throw e;
+  }
+}
+
+/** Keeps the newest BACKUP_KEEP backups of each spreadsheet; returns how many were binned. */
+function pruneBackups_(folder) {
+  const groups = {};
+  const it = folder.getFiles();
+  while (it.hasNext()) {
+    const f = it.next();
+    const m = /^(.*) – backup \d{4}-\d{2}-\d{2}/.exec(f.getName());
+    if (!m) continue;
+    (groups[m[1]] = groups[m[1]] || []).push(f);
+  }
+  let removed = 0;
+  Object.keys(groups).forEach(k => {
+    groups[k].sort((a, b) => b.getDateCreated() - a.getDateCreated())
+      .slice(BACKUP_KEEP).forEach(f => { f.setTrashed(true); removed++; });
+  });
+  return removed;
+}
+
+/** Called by the weekly trigger. */
+function runWeeklyBackup() { runBackup_(); }
+
+function backUpNow() {
+  const ui = SpreadsheetApp.getUi();
+  try { ui.alert('Backup done', runBackup_(), ui.ButtonSet.OK); } catch (e) { ui.alert('Backup failed', e.message, ui.ButtonSet.OK); }
+}
+
+function backupTriggers_() {
+  return ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === BACKUP_HANDLER);
+}
+
+function enableWeeklyBackup_() {
+  backupTriggers_().forEach(t => ScriptApp.deleteTrigger(t));
+  ScriptApp.newTrigger(BACKUP_HANDLER).timeBased().onWeekDay(ScriptApp.WeekDay.SUNDAY).atHour(2).create();
+  return 'Weekly backup is on: every Sunday around 2am, into Drive → ' + BACKUP_FOLDER_NAME + '. The last ' + BACKUP_KEEP + ' weeks are kept.';
+}
+
+function disableWeeklyBackup_() {
+  const n = backupTriggers_().length;
+  backupTriggers_().forEach(t => ScriptApp.deleteTrigger(t));
+  return n ? 'Weekly backup is off. Existing backups are kept.' : 'Weekly backup was not on.';
+}
+
+function enableWeeklyBackup() {
+  const ui = SpreadsheetApp.getUi();
+  let msg = enableWeeklyBackup_();
+  try { msg += '\n\nA first backup has been made now:\n' + runBackup_(); } catch (e) { msg += '\n\nThe first backup failed: ' + e.message; }
+  ui.alert('Weekly backup', msg, ui.ButtonSet.OK);
+}
+
+function disableWeeklyBackup() {
+  SpreadsheetApp.getUi().alert('Weekly backup', disableWeeklyBackup_(), SpreadsheetApp.getUi().ButtonSet.OK);
+}
+
+/** For the app's Needs attention screen. */
+function backupStatus_() {
+  let last = null;
+  try { last = JSON.parse(PropertiesService.getScriptProperties().getProperty(BACKUP_PROP) || 'null'); } catch (e) { last = null; }
+  let enabled = false;
+  try { enabled = backupTriggers_().length > 0; } catch (e) { /* not yet authorised: run "Turn on weekly backup" in the sheet */ }
+  const ageDays = last && last.ok ? (Date.now() - new Date(last.at).getTime()) / 86400000 : null;
+  return {
+    enabled: enabled,
+    last: last,
+    overdue: !enabled || !last || !last.ok || ageDays > BACKUP_OVERDUE_DAYS,
+    folder: BACKUP_FOLDER_NAME,
+    keep: BACKUP_KEEP
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Moving to another Google account
+// The sheets are copied into the new account (File → Make a copy), which also
+// copies this script but not its settings, deployment or weekly trigger.
+// Run this in the new copy of Hop Farm Data to link it to the new copies of
+// Users & Setup and Plant Health. Photos and backups then go to the new
+// account's Drive.
+// ---------------------------------------------------------------------------
+function linkCopiedSheets() {
+  const ui = SpreadsheetApp.getUi();
+  const ok = ui.alert('Link copied sheets',
+    'Use this in the NEW copy of Hop Farm Data, after copying all the sheets into the new Google account.\n\n' +
+    'You will need the addresses of the new copies of "Users & Setup" and "Plant Health".\n\nContinue?',
+    ui.ButtonSet.YES_NO);
+  if (ok !== ui.Button.YES) return;
+  const a = ui.prompt('Users & Setup', 'Paste the address of the NEW copy of Users & Setup:', ui.ButtonSet.OK_CANCEL);
+  if (a.getSelectedButton() !== ui.Button.OK) return;
+  const b = ui.prompt('Plant Health', 'Paste the address of the NEW copy of Plant Health (leave blank if you have no Plant Health sheet):', ui.ButtonSet.OK_CANCEL);
+  if (b.getSelectedButton() !== ui.Button.OK) return;
+  try {
+    ui.alert('Sheets linked', linkCopiedSheets_(a.getResponseText(), b.getResponseText()), ui.ButtonSet.OK);
+  } catch (e) {
+    ui.alert('Not changed', e.message, ui.ButtonSet.OK);
+  }
+}
+
+function linkCopiedSheets_(setupUrl, plantUrl) {
+  const main = SpreadsheetApp.getActive();
+  if (/^TEST\b/i.test(main.getName())) {
+    throw new Error('This is a TEST sheet. Use Hop Farm → Set up as TEST copy… instead. Nothing changed.');
+  }
+  const props = PropertiesService.getScriptProperties();
+  const targets = { setup: sheetIdFromUrl_(setupUrl) };
+  if (String(plantUrl || '').trim()) targets.plant = sheetIdFromUrl_(plantUrl);
+  if (!targets.setup) throw new Error('Paste the address of the Users & Setup sheet. Nothing changed.');
+  if (targets.setup === targets.plant) throw new Error('Users & Setup and Plant Health must be two different sheets. Nothing changed.');
+  const need = { setup: 'Users', plant: 'PlantChecks' };
+  Object.keys(targets).forEach(kind => {
+    const id = targets[kind];
+    const title = LINKED_SHEETS[kind].title;
+    if (id === main.getId()) throw new Error('That is this sheet. Use the new copy of ' + title + '. Nothing changed.');
+    if (id === linkedSheetId_(kind)) {
+      throw new Error('That ' + title + ' sheet is the one already linked (the old account\'s sheet). Use the new copy. Nothing changed.');
+    }
+    let book;
+    try { book = SpreadsheetApp.openById(id); } catch (e) {
+      throw new Error('Could not open the ' + title + ' sheet. Check the address, and that this Google account can edit it. Nothing changed.');
+    }
+    if (/^TEST\b/i.test(book.getName())) throw new Error('"' + book.getName() + '" is a TEST sheet. Use the live copy. Nothing changed.');
+    if (!book.getSheetByName(need[kind])) {
+      throw new Error('The ' + title + ' sheet has no "' + need[kind] + '" tab. Use a copy of the live ' + title + ' sheet. Nothing changed.');
+    }
+  });
+  props.setProperty(ENV_PROP, 'LIVE');
+  props.setProperty(SETUP_SHEET_PROP, targets.setup);
+  if (targets.plant) props.setProperty(PLANT_SHEET_PROP, targets.plant); else props.deleteProperty(PLANT_SHEET_PROP);
+  // Folders belong to the old account: start fresh ones in this account's Drive.
+  props.getKeys().filter(k => /^PHOTO_FOLDER_/.test(k) || k === BACKUP_FOLDER_PROP || k === BACKUP_PROP)
+    .forEach(k => props.deleteProperty(k));
+  Object.keys(linkedSsCache_).forEach(k => delete linkedSsCache_[k]);
+  setupHopFarmWorkbook();
+  return connectionsSummary_() + '\n\nNext:\n1. Deploy → New deployment → Web app (Execute as: Me, Who has access: Anyone).\n' +
+    '2. Send the /exec address so the app can be switched over.\n3. Hop Farm → Turn on weekly backup.';
 }

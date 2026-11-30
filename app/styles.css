@@ -291,3 +291,115 @@ table.timeline td:first-child, table.timeline th:first-child { text-align: left;
 /* ---------- Live / test ---------- */
 .env-banner { background: #f3b229; color: #2b1d00; font-weight: 700; text-align: center; padding: .45rem 1rem; font-size: .9rem; }
 .env-banner.danger { background: var(--red); color: #fff; }
+
+/* ---------- Sign-in: who's using the app ---------- */
+.card.narrow.wide { max-width: 760px; }
+.who-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: .6rem; margin: 1rem 0; }
+.who-btn { min-height: 64px; border-radius: 12px; border: 2px solid var(--green); background: #fff; color: var(--green-dark); font: inherit; font-size: 1.15rem; font-weight: 700; cursor: pointer; padding: .5rem 1rem; }
+.who-btn:active { background: var(--green-light); }
+.switch-person { color: #fff; font-size: .85rem; text-decoration: underline; min-height: 44px; display: inline-flex; align-items: center; }
+@media (max-width: 560px) { .app-header .who { display: none; } }
+
+/* ---------- Home and section pages ---------- */
+.tiles.two { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-bottom: 1rem; }
+@media (max-width: 560px) { .tiles.two { grid-template-columns: 1fr; } }
+.tile.section-tile { min-height: 180px; color: #fff; border: none; }
+.tile.section-tile .tile-title { font-size: 1.6rem; }
+.tile.section-tile.mites { background: linear-gradient(135deg, #2f5d34, #3f7a45); }
+.tile.section-tile.plants { background: linear-gradient(135deg, #5a7d1d, #7a9a2a); }
+/* ---------- Help ---------- */
+.help-text { white-space: pre-line; }
+.help-steps { margin: .25rem 0 .75rem; padding-left: 1.4rem; }
+.help-steps li { margin: .35rem 0; }
+.help-photos { display: grid; gap: .75rem; margin: .5rem 0 1rem; }
+.help-photo { display: block; width: 100%; max-width: 760px; border-radius: 10px; border: 1px solid var(--line); }
+.help-item summary { font-size: 1.05rem; }
+
+/* ---------- Leaf screen (Nov 2026 layout) ---------- */
+.count-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem 1.25rem; }
+.count-grid.beneficials { grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: .4rem 1rem; }
+.counter.small label strong { font-size: .95rem; }
+.count-input.small { min-height: 48px; font-size: 1.25rem; }
+.counter.small .counter-row { grid-template-columns: 48px 1fr 48px; }
+.counter.small .btn.step { min-height: 48px; font-size: 1.5rem; }
+.beneficial-head { margin: 1.1rem 0 .3rem; font-size: 1.05rem; display: flex; gap: .75rem; align-items: baseline; }
+.beneficial-head span { font-size: .9rem; font-weight: 600; }
+.wide-dialog { max-width: 860px; width: calc(100% - 1.5rem); max-height: 90vh; }
+.wide-dialog .card { border: none; padding: .5rem 0; }
+@media (max-width: 560px) { .count-grid { grid-template-columns: 1fr; } }
+
+.collect-steps { text-align: left; max-width: 520px; margin: 1rem auto; font-size: 1.2rem; line-height: 1.6; }
+
+/* App name on one line; tighter header on phones. */
+.brand span { white-space: nowrap; }
+.switch-person, .sync-badge { white-space: nowrap; }
+@media (max-width: 560px) {
+  .app-header { gap: .5rem; padding-left: .75rem; padding-right: .75rem; }
+  .brand { font-size: 1rem; gap: .35rem; }
+  .brand img { width: 28px; height: 28px; }
+  .switch-person { font-size: .8rem; }
+  .sync-badge { font-size: .8rem; padding: .25rem .6rem; }
+}
+@media (max-width: 560px) {
+  /* Two rows on phones: the app name, then Change person + sync status. */
+  .app-header { flex-wrap: wrap; row-gap: 0; }
+  .app-header .brand { flex: 1 0 100%; min-height: 36px; }
+  .app-header .spacer { display: none; }
+  .app-header .switch-person { margin-left: auto; min-height: 40px; }
+  .app-header .sync-badge { min-height: 36px; }
+}
+
+/* ---------- Waiting work stands out ---------- */
+.tile.attention { background: #fff4dc; border: 3px solid #e59a00; }
+.tile.attention .tile-title { color: #6d3f00; font-weight: 800; }
+.tile.attention .tile-sub { color: #6d3f00; opacity: 1; font-weight: 700; }
+.tile.attention .tile-badge { background: #e59a00; color: #fff; font-size: 1.25rem; min-width: 2.6rem; padding: .2rem .7rem; }
+.tile.busy { background: var(--blue-bg); border: 3px solid var(--blue); }
+.tile.busy .tile-title { color: var(--blue); font-weight: 800; }
+.tile.busy .tile-sub { color: var(--blue); opacity: 1; font-weight: 700; }
+.tile.busy .tile-badge { background: var(--blue); color: #fff; font-size: 1.25rem; min-width: 2.6rem; padding: .2rem .7rem; }
+.alert-badge {
+  position: absolute; top: .9rem; right: 1rem; padding: .35rem .9rem; border-radius: 999px;
+  background: #f3b229; color: #2b1d00; font-weight: 800; font-size: 1.05rem; box-shadow: 0 2px 6px rgba(0,0,0,.2);
+}
+
+/* Needs attention */
+.attention-group { border-left: 6px solid var(--line, #ccc); margin-bottom: 1rem; }
+.attention-group h2 { margin-top: 0; font-size: 1.15rem; }
+.attention-group.sev-error { border-left-color: #c62828; }
+.attention-group.sev-error h2 { color: #a11a1a; }
+.attention-group.sev-warn { border-left-color: #e59a00; }
+.attention-group.sev-warn h2 { color: #6d3f00; }
+.attention-group.sev-info { border-left-color: #8a8a8a; }
+.attention-group.sev-ok { border-left-color: #2e7d32; }
+.attention-list { list-style: none; padding: 0; margin: .5rem 0; }
+.attention-list li { border-top: 1px solid rgba(0,0,0,.08); }
+.attention-list li > a, .attention-list li > div { display: flex; flex-direction: column; gap: .15rem; padding: .65rem .25rem; color: inherit; text-decoration: none; }
+.attention-list li > a:hover { background: rgba(0,0,0,.04); }
+.attention-list li > a::after { content: 'Open sample →'; font-size: .85rem; color: var(--green-dark, #2e5d1e); font-weight: 600; }
+.attn-record { font-weight: 700; }
+.all-clear { border-left: 6px solid #2e7d32; }
+.all-clear h2 { color: #2e7d32; margin-top: 0; }
+
+/* Back button at the top of each screen */
+.back-btn { display: inline-flex; align-items: center; gap: .3rem; margin: 0 0 .6rem; padding: .45rem .9rem .45rem .7rem;
+  border-radius: 999px; border: 2px solid var(--green-dark, #2e5d1e); color: var(--green-dark, #2e5d1e); font-weight: 700; text-decoration: none; background: #fff; }
+.back-btn:hover { background: rgba(0,0,0,.04); }
+
+/* Plant Health: latest checks table */
+.latest-checks td, .latest-checks th { vertical-align: middle; }
+.latest-checks .nowrap { white-space: nowrap; }
+.latest-checks .center { text-align: center; }
+.latest-checks .flag { color: #a11a1a; font-weight: 700; }
+.latest-checks .tick { color: #2e7d32; font-weight: 800; font-size: 1.15rem; }
+.latest-checks th, .latest-checks td { padding-left: .45rem; padding-right: .45rem; }
+.latest-checks .open-check { white-space: nowrap; font-weight: 700; color: var(--green-dark, #2e5d1e); }
+.latest-checks .num { text-align: right; }
+.latest-checks { font-size: .88rem; }
+.latest-checks th { font-size: .8rem; line-height: 1.2; }
+.latest-checks th, .latest-checks td { padding-left: .35rem; padding-right: .35rem; }
+.latest-checks .flag { font-size: 1.2rem; }
+.latest-checks td.leaf-fill { text-align: center; color: #fff; font-weight: 800; min-width: 3.2rem; box-shadow: inset 0 0 0 2px #fff; }
+.latest-checks td.leaf-fill.light { color: #2b2b00; }
+/* Latest checks: every column centred */
+.latest-checks th, .latest-checks td, .latest-checks td.num { text-align: center; }
