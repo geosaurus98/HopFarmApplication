@@ -7,7 +7,7 @@ way of the season's work.
 | | **Live** (workers) | **Test** (development) |
 |---|---|---|
 | Code | `main` branch | `develop` branch |
-| App address | https://peppy-pie-7f7463.netlify.app | https://develop--peppy-pie-7f7463.netlify.app |
+| App address | https://nelsonlakeshops.netlify.app | https://develop--nelsonlakeshops.netlify.app |
 | Server (Apps Script) | the script in **Hop Farm Data** | the script in **TEST Hop Farm Data** |
 | Sheets | Hop Farm Data, Users & Setup, Plant Health | TEST copies of the same three |
 | Looks like | normal | orange **TEST VERSION** bar on every screen |

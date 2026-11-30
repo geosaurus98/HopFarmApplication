@@ -8,7 +8,7 @@
 // real data by accident.
 
 /** Addresses where the workers' (live) app is served. Add a custom domain here if you set one up. */
-export const LIVE_HOSTS = ['peppy-pie-7f7463.netlify.app'];
+export const LIVE_HOSTS = ['nelsonlakeshops.netlify.app', 'peppy-pie-7f7463.netlify.app'];
 
 /** Live server: the Apps Script deployment attached to the real Hop Farm Data sheet. */
 export const LIVE_API_URL = 'https://script.google.com/macros/s/AKfycbwEhgzj_mtUqDfdg8UeQx9P23TLxnvoMelSEGrJsXpH0BsY06wdadn_ivvh2s4SbcnA/exec';
@@ -43,4 +43,4 @@ export const IS_LIVE_APP = typeof location !== 'undefined' && LIVE_HOSTS.include
 /** Default server address shown on the sign-in screen (people can still type another). */
 export const DEFAULT_API_URL = IS_LIVE_APP ? LIVE_API_URL : TEST_API_URL;
 
-export const APP_VERSION = '1.7.1';
+export const APP_VERSION = '1.7.2';
