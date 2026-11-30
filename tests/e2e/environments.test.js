@@ -29,12 +29,14 @@ test('live address uses the live server with no TEST bar; any other address is c
   const liveUrl = /LIVE_API_URL = '([^']+)'/.exec(config)[1];
   const browser = await chromium.launch();
   try {
-    const live = await openAs(browser, 'https://peppy-pie-7f7463.netlify.app');
-    assert.equal(await live.page.inputValue('#apiUrl'), liveUrl, 'workers get the live server pre-filled');
-    assert.equal(await live.page.$('#envBanner'), null, 'no TEST bar on the live app');
-    await live.context.close();
+    for (const host of ['https://nelsonlakeshops.netlify.app', 'https://peppy-pie-7f7463.netlify.app']) {
+      const live = await openAs(browser, host);
+      assert.equal(await live.page.inputValue('#apiUrl'), liveUrl, `${host}: workers get the live server pre-filled`);
+      assert.equal(await live.page.$('#envBanner'), null, `${host}: no TEST bar on the live app`);
+      await live.context.close();
+    }
 
-    const branch = await openAs(browser, 'https://develop--peppy-pie-7f7463.netlify.app');
+    const branch = await openAs(browser, 'https://develop--nelsonlakeshops.netlify.app');
     assert.notEqual(await branch.page.inputValue('#apiUrl'), liveUrl, 'test app never defaults to the live server');
     const testUrl = /TEST_API_URL = '([^']*)'/.exec(config)[1];
     assert.ok(testUrl && testUrl !== liveUrl, 'a separate test server is configured');
@@ -52,7 +54,7 @@ test('a tablet set up with a replaced server address is not stuck', async () => 
   const oldUrl = /PREVIOUS_API_URLS = \[\s*'([^']+)'/.exec(config)[1];
   const browser = await chromium.launch();
   try {
-    const { context, page } = await openAs(browser, 'https://develop--peppy-pie-7f7463.netlify.app');
+    const { context, page } = await openAs(browser, 'https://develop--nelsonlakeshops.netlify.app');
     const setDevice = (url) => page.evaluate(async (u) => {
       const db = await import('./js/db.js');
       await db.setMeta('device', { id: 'dev-1', token: 't', apiUrl: u, environment: 'TEST' });
@@ -61,7 +63,7 @@ test('a tablet set up with a replaced server address is not stuck', async () => 
 
     // Set up with the old address: moved to the current server on start.
     await setDevice(oldUrl);
-    await page.goto('https://develop--peppy-pie-7f7463.netlify.app/#/login/code');
+    await page.goto('https://develop--nelsonlakeshops.netlify.app/#/login/code');
     await page.waitForSelector('#login');
     assert.equal(await page.isEnabled('#apiUrl'), true, 'old tablet setup forgotten');
     assert.equal(await page.inputValue('#apiUrl'), testUrl);
@@ -69,7 +71,7 @@ test('a tablet set up with a replaced server address is not stuck', async () => 
     // Set up with another address: the admin can choose to set the tablet up again.
     await setDevice('https://example.invalid/exec');
     await page.reload();
-    await page.goto('https://develop--peppy-pie-7f7463.netlify.app/#/login/code');
+    await page.goto('https://develop--nelsonlakeshops.netlify.app/#/login/code');
     await page.waitForSelector('#login');
     assert.equal(await page.isEnabled('#apiUrl'), false);
     await page.click('summary:has-text("Server address")');
