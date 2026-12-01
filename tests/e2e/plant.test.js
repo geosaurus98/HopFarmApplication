@@ -194,8 +194,13 @@ test('plant health: weekly bay check offline, conditional questions, sync, repor
     await page.click('#backBtn');
     await page.waitForSelector('#latestChecks');
     await shot('plant-02-reports', { fullPage: true });
-    const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#exportPlant')]);
-    const csv = fs.readFileSync(await dl.path(), 'utf8').replace(/^﻿/, '').trim().split('\r\n');
+    // The export is emailed as an attachment, not downloaded.
+    await page.click('#exportPlant');
+    await page.waitForSelector('#exportPlant ~ p:has-text("Emailed 2 plant checks"), p:has-text("Emailed 2 plant checks")');
+    assert.match(await page.textContent('p:has-text("Emailed 2 plant checks")'), /to owner@farm\.nz\./);
+    assert.equal(g.mail.sent.length, 1);
+    assert.equal(g.mail.sent[0].to, 'owner@farm.nz');
+    const csv = String(g.mail.sent[0].attachments[0].bytes).replace(/^﻿/, '').trim().split('\r\n');
     assert.equal(csv.length, 3);
     assert.ok(csv[0].startsWith('RecordNumber,Season,InspectionDate,WeekStarting,InspectionTime,Inspector,Block,Variety,Row,Bay'));
     assert.ok(csv[1].includes(',Cole Collector,C2,Riwaka,14,3,'));

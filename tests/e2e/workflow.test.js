@@ -280,16 +280,27 @@ test('shared tablet: collect offline, analyse leaf by leaf, complete, admin repo
     await page.goto(`${url}/#/reports`);
     await page.waitForSelector('.small-multiples .chart svg path.bar');
     await shot('05-reports');
-    const [download] = await Promise.all([page.waitForEvent('download'), page.click('#exportLeaves')]);
-    const csv = fs.readFileSync(await download.path(), 'utf8').replace(/^﻿/, '');
+    // Exports are emailed as attachments, not downloaded.
+    await page.click('#exportLeaves');
+    await page.waitForSelector('p:has-text("Emailed 3 rows")');
+    assert.match(await page.textContent('p:has-text("Emailed 3 rows")'), /to owner@farm\.nz\./);
+    assert.equal(g.mail.sent.length, 1);
+    assert.equal(g.mail.sent[0].to, 'owner@farm.nz');
+    assert.match(g.mail.sent[0].attachments[0].name, /^hopfarm_leaf_results_/);
+    const csv = String(g.mail.sent[0].attachments[0].bytes).replace(/^﻿/, '');
     const lines = csv.trim().split('\r\n');
     assert.equal(lines.length, 4, csv);
     assert.ok(lines[0].includes(',DeadTetranychusCount,EatenTwoSpotEggCount,OtherBeneficialCount,LadybirdStethorusCount,'));
     assert.ok(lines[1].includes(',Cole Collector,A1,Cascade,7.84,75,1,Lee Analyst,'));
     await context.setOffline(true);
-    const [dl2] = await Promise.all([page.waitForEvent('download'), page.click('#exportSummary')]);
-    assert.match(dl2.suggestedFilename(), /tablet/);
+    // Offline: emailing can't happen, and nothing is sent.
+    await page.click('#exportSummary');
+    await page.waitForSelector('p:has-text("Emailing needs an internet connection")');
+    assert.equal(g.mail.sent.length, 1);
     await context.setOffline(false);
+    await page.click('#exportSummary');
+    await page.waitForSelector('p:has-text("Emailed"):has-text("hopfarm_sample_summary_")');
+    assert.match(g.mail.sent[1].attachments[0].name, /^hopfarm_sample_summary_/);
     assert.equal(await page.isVisible('text=Manage Users'), false);
 
     // ---- Needs attention: data checks and backups, most urgent first ----
@@ -322,7 +333,8 @@ test('shared tablet: collect offline, analyse leaf by leaf, complete, admin repo
     await page.click('button:has-text("Save changes")');
     await page.waitForSelector('#leavesAnalysed');
     await syncNow();
-    const audit = g.table('AuditLog');
+    const audit = g.table('AuditLog').filter((a) => a.TableName !== 'Export'); // emailed exports are logged too
+    assert.equal(g.table('AuditLog').filter((a) => a.TableName === 'Export').length, 2, 'both emailed exports are logged');
     assert.equal(audit.length, 1);
     assert.match(audit[0].Summary, /TetranychusCount: 4 → 5/);
 

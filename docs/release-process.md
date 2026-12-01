@@ -99,6 +99,15 @@ live **Hop Farm Data** (on a computer) and allow the permissions Google asks for
 app release, then run **Hop Farm → Repair / extend workbook structure** so the
 Role dropdown in the Users tab offers Trainee.
 
+## Server changes in 1.8.0
+
+1.8.0 emails exports instead of downloading them. Paste the new `Setup.gs` and
+`Api.gs`, then in the sheet choose **Hop Farm → Send me a test email** and allow
+the permission Google asks for (it needs to send email). Publish a new version
+of the web app. Check **Hop Farm → Set export email addresses…** shows the right
+addresses. Do this in the TEST script first. A TEST script emails only the account that
+owns it (subject starts with `[TEST]`) unless you set addresses there.
+
 ## Rules of thumb
 
 - Never test with the live app or the live sheets.

@@ -51,6 +51,7 @@ function doPost(e) {
       case 'uploadPhoto': return json_(Object.assign({ ok: true }, uploadPhoto_(user, body)));
       case 'leaves': return json_({ ok: true, leaves: leavesForSample_(body.sampleId) });
       case 'export': return json_(Object.assign({ ok: true }, export_(user, body)));
+      case 'emailExport': return json_(Object.assign({ ok: true }, emailExport_(user, body)));
       case 'dataQuality': return json_({ ok: true, issues: requireAdmin_(user) && dataQualityIssues_() });
       case 'attention': return json_({ ok: true, issues: requireAdmin_(user) && dataQualityList_(), backup: backupStatus_() });
       case 'listUsers': return json_({ ok: true, users: requireOwner_(user) && readTable_('Users').map(adminUser_) });
@@ -637,6 +638,34 @@ function photoFolder_(sub) {
 // ---------------------------------------------------------------------------
 // Export: CSV text for Excel
 // ---------------------------------------------------------------------------
+/**
+ * Builds the same CSV as `export` and emails it as an attachment to the configured
+ * addresses (Hop Farm → Set export email addresses…). Sent from the script owner's
+ * account. Admins and owners only; recorded in the AuditLog.
+ */
+function emailExport_(user, body) {
+  const res = export_(user, body); // checks admin and section access
+  const to = exportRecipients_();
+  const label = body.type === 'plant' ? 'Plant Health checks' : body.type === 'summary' ? 'Mite sample summary' : 'Mite leaf results';
+  const filterText = [body.season ? 'season ' + body.season : 'all seasons', body.blockVarietyId ? 'block ' + body.blockVarietyId : 'all blocks'].join(', ');
+  const who = displayName_(user);
+  try {
+    MailApp.sendEmail({
+      to: to.join(','),
+      subject: (environment_() === 'TEST' ? '[TEST] ' : '') + 'Nelson Lakes Hops: ' + label + ' (' + Utilities.formatDate(new Date(), tz_(), 'yyyy-MM-dd') + ')',
+      body: 'Hi,\n\nAttached: ' + label + ' (' + res.rows + ' rows; ' + filterText + '), requested by ' + who + ' in the Nelson Lakes Hops app.\n\n' +
+        'The file is a CSV and opens in Excel.\n\nSent automatically by the Nelson Lakes Hops app.',
+      attachments: [Utilities.newBlob('\uFEFF' + res.csv, 'text/csv', res.filename)],
+      name: 'Nelson Lakes Hops app',
+    });
+  } catch (e) {
+    throw new Error('The email could not be sent (' + (e.message || e) + '). Try again later.');
+  }
+  appendRows_('AuditLog', [{ AuditID: Utilities.getUuid(), TableName: 'Export', RowID: res.filename, ChangedBy: user.UserEmail,
+    ChangedAt: new Date(), Summary: 'Emailed ' + label + ' (' + res.rows + ' rows) to ' + to.join(', ') }]);
+  return { sentTo: to, filename: res.filename, rows: res.rows };
+}
+
 function export_(user, body) {
   const filter = { season: body.season || '', blockVarietyId: body.blockVarietyId || '' };
   const suffix = (filter.season ? '_' + filter.season.replace('/', '-') : '_all-seasons') +

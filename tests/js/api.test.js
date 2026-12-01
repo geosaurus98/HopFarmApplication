@@ -913,3 +913,68 @@ test('adding a person: email is optional (an ID is made from the username)', () 
   assert.equal(r.user.UserEmail, 'tom2@workers.hopfarm');
   assert.match(save({ UserEmail: 'not-an-email', Username: 'xx', FullName: 'X' }).error, /valid email address, or leave it blank/);
 });
+
+test('emailExport: the CSV is emailed as an attachment to the configured addresses, admins only, and logged', () => {
+  const g = createSeededGas({ split: true });
+  push(g, COL, [newSample('sample-0001'), newLeaf('leaf-00001', 'sample-0001', 1)]);
+
+  // Defaults: the two addresses Jason's team asked for.
+  assert.deepEqual(g.gs.exportRecipients_(), ['growing@nelsonlakeshops.com', 'jason@nelsonlakeshops.com']);
+
+  const r = g.post({ action: 'emailExport', login: 'bea', code: '555000', type: 'leaves' });
+  assert.equal(r.ok, true, r.error);
+  assert.deepEqual(r.sentTo, ['growing@nelsonlakeshops.com', 'jason@nelsonlakeshops.com']);
+  assert.equal(g.mail.sent.length, 1);
+  const m = g.mail.sent[0];
+  assert.equal(m.to, 'growing@nelsonlakeshops.com,jason@nelsonlakeshops.com');
+  assert.match(m.subject, /Mite leaf results/);
+  assert.equal(m.attachments.length, 1);
+  assert.match(m.attachments[0].name, /^hopfarm_leaf_results_all-seasons_\d{4}-\d{2}-\d{2}\.csv$/);
+  assert.equal(m.attachments[0].type, 'text/csv');
+  assert.ok(String(m.attachments[0].bytes).startsWith('﻿SampleNumber') || String(m.attachments[0].bytes).includes('SampleNumber'));
+  assert.match(m.body, /requested by/);
+  const audit = g.table('AuditLog').filter((a) => a.TableName === 'Export');
+  assert.equal(audit.length, 1);
+  assert.match(audit[0].Summary, /Emailed Mite leaf results .* to growing@nelsonlakeshops.com, jason@nelsonlakeshops.com/);
+
+  // Summary and plant types; users (not admins) are refused and nothing is sent.
+  assert.equal(g.post({ action: 'emailExport', login: 'bea', code: '555000', type: 'summary' }).ok, true);
+  assert.match(g.mail.sent[1].subject, /sample summary/);
+  assert.equal(g.post({ action: 'emailExport', login: 'bea', code: '555000', type: 'plant' }).ok, true);
+  assert.match(g.mail.sent[2].subject, /Plant Health/);
+  const before = g.mail.sent.length;
+  assert.equal(g.post({ action: 'emailExport', ...COL, type: 'leaves' }).ok, false);
+  assert.equal(g.mail.sent.length, before);
+
+  // The addresses can be changed; bad ones are refused and nothing changes.
+  assert.throws(() => g.gs.setExportRecipients_('jason@nelsonlakeshops.nz, nope'), /Not a valid email address: nope/);
+  assert.deepEqual(g.gs.setExportRecipients_('Jason@nelsonlakeshops.nz; growing@nelsonlakeshops.nz jason@nelsonlakeshops.nz'),
+    ['jason@nelsonlakeshops.nz', 'growing@nelsonlakeshops.nz']);
+  g.post({ action: 'emailExport', login: 'bea', code: '555000', type: 'leaves' });
+  assert.equal(g.mail.sent[before].to, 'jason@nelsonlakeshops.nz,growing@nelsonlakeshops.nz');
+
+  // The menu's test email goes to the person running it only.
+  g.gs.sendTestEmail_('owner@farm.nz');
+  assert.equal(g.mail.sent[g.mail.sent.length - 1].to, 'owner@farm.nz');
+  g.mail.sent.pop();
+
+  // If Google refuses to send (daily limit), the person is told and nothing is logged as sent.
+  const logged = () => g.table('AuditLog').filter((a) => a.TableName === 'Export').length;
+  const loggedBefore = logged();
+  g.mail.fail = true;
+  const fail = g.post({ action: 'emailExport', login: 'bea', code: '555000', type: 'leaves' });
+  assert.equal(fail.ok, false);
+  assert.match(fail.error, /could not be sent/);
+  assert.equal(logged(), loggedBefore, 'a failed send is not logged as sent');
+});
+
+test('emailed exports from a TEST server go to the script owner only, until addresses are set', () => {
+  const g = createSeededGas({ split: true });
+  g.props.ENVIRONMENT = 'TEST';
+  assert.deepEqual(g.gs.exportRecipients_(), ['owner@farm.nz']);
+  assert.equal(g.post({ action: 'emailExport', login: 'bea', code: '555000', type: 'leaves' }).ok, true);
+  assert.equal(g.mail.sent[0].to, 'owner@farm.nz');
+  assert.match(g.mail.sent[0].subject, /^\[TEST\] /);
+  g.gs.setExportRecipients_('jason@nelsonlakeshops.com');
+  assert.deepEqual(g.gs.exportRecipients_(), ['jason@nelsonlakeshops.com'], 'deliberately set addresses are used');
+});

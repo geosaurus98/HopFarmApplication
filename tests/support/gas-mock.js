@@ -88,6 +88,7 @@ function createGas({ tz = 'Pacific/Auckland', user = 'owner@farm.nz', fileOrder 
   const clock = { offset: 0, now: () => Date.now() + clock.offset };
   const root = makeFolder('root');
   const triggers = [];
+  const mail = { sent: [], fail: false };
   const fetched = [];
   const props = {};
 
@@ -98,12 +99,15 @@ function createGas({ tz = 'Pacific/Auckland', user = 'owner@farm.nz', fileOrder 
       newDataValidation: () => builder,
       getUi: () => ({}),
     },
-    Session: { getActiveUser: () => ({ getEmail: () => user }), getScriptTimeZone: () => tz },
+    Session: { getActiveUser: () => ({ getEmail: () => user }), getEffectiveUser: () => ({ getEmail: () => user }), getScriptTimeZone: () => tz },
     ContentService: {
       MimeType: { JSON: 'application/json' },
       createTextOutput: (text) => ({ text, setMimeType() { return this; }, getContent() { return this.text; } }),
     },
     LockService: { getScriptLock: () => ({ waitLock: () => {}, releaseLock: () => {} }) },
+    MailApp: {
+      sendEmail: (m) => { if (mail.fail) throw new Error('Service invoked too many times for one day: email.'); mail.sent.push(m); },
+    },
     ScriptApp: {
       WeekDay: { SUNDAY: 'SUNDAY' },
       getOAuthToken: () => 'token',
@@ -152,7 +156,7 @@ function createGas({ tz = 'Pacific/Auckland', user = 'owner@farm.nz', fileOrder 
   const dir = path.join(__dirname, '..', '..', 'apps-script');
   // Apps Script runs files in the editor's order, which the user controls; test both orders.
   const src = fileOrder.map((f) => fs.readFileSync(path.join(dir, f), 'utf8')).join('\n');
-  const exportsList = ['linkCopiedSheets_', 'runBackup_', 'runWeeklyBackup', 'enableWeeklyBackup_', 'disableWeeklyBackup_', 'backupStatus_', 'dataQualityList_', 'setupHopFarmWorkbook', 'setUpTestCopy_', 'connectionsSummary_', 'connectSetupSheet_', 'connectPlantSheet_', 'buildPlantExport', 'PLANT_OPTIONS', 'PLANT_EXPORT_HEADERS', 'buildLeafExport', 'buildSampleSummary', 'buildDataQualityReport',
+  const exportsList = ['sendTestEmail_', 'setExportRecipients_', 'exportRecipients_', 'linkCopiedSheets_', 'runBackup_', 'runWeeklyBackup', 'enableWeeklyBackup_', 'disableWeeklyBackup_', 'backupStatus_', 'dataQualityList_', 'setupHopFarmWorkbook', 'setUpTestCopy_', 'connectionsSummary_', 'connectSetupSheet_', 'connectPlantSheet_', 'buildPlantExport', 'PLANT_OPTIONS', 'PLANT_EXPORT_HEADERS', 'buildLeafExport', 'buildSampleSummary', 'buildDataQualityReport',
     'doGet', 'doPost', 'requiredLeaves', 'seasonOf', 'weekStarting', 'SCHEMA', 'REPORT_TABS', 'LEAF_EXPORT_HEADERS', 'SUMMARY_HEADERS'];
   const gs = new Function(...Object.keys(globals), `${src}\n;return {${exportsList.join(',')}};`)(...Object.values(globals));
 
@@ -171,7 +175,7 @@ function createGas({ tz = 'Pacific/Auckland', user = 'owner@farm.nz', fileOrder 
   const addRow = (name, obj, book) => { const t = (book || bookOf(name)).sheets[name]; const h = t.data[0]; t.data.push(h.map((k) => (k in obj ? obj[k] : ''))); };
   const post = (body) => JSON.parse(gs.doPost({ postData: { contents: JSON.stringify(body) } }).getContent());
 
-  return { gs, ss, sheets, books, newBook, bookOf, props, table, addRow, post, files, triggers, fetched, clock, driveRoot: root };
+  return { gs, ss, sheets, books, newBook, bookOf, props, table, addRow, post, files, triggers, fetched, clock, mail, driveRoot: root };
 }
 
 /**
