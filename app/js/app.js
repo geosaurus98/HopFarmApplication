@@ -2,7 +2,7 @@ import * as db from './db.js';
 import * as L from './logic.js';
 import { STATUS, COUNT_FIELDS, can } from './logic.js';
 import { api, sync, syncSoon, onStatus, refreshCounts, startAutoSync, fetchLeaves, AuthError, OfflineError, getStatus } from './sync.js';
-import { h, svg, mount, toast, confirmDialog, choiceDialog, contentDialog, fmtDate, fmtDateTime, fmtAgo, pct, download, field, statusPill, progressBar, clearErrorsOnEdit } from './ui.js';
+import { h, svg, mount, toast, confirmDialog, choiceDialog, contentDialog, fmtDate, fmtDateTime, fmtAgo, pct, field, statusPill, progressBar, clearErrorsOnEdit } from './ui.js';
 import { DEFAULT_API_URL, APP_VERSION, IS_LIVE_APP, LIVE_API_URL, PREVIOUS_API_URLS, MOVED_API_URLS } from './config.js';
 import { initPlant, plantRoutes } from './plant.js';
 import { MITE_HELP, PLANT_HELP, sheetHelp, helpSection } from './help.js';
@@ -1256,26 +1256,20 @@ async function viewReports() {
   const blockSel = h('select', { id: 'exportBlock' }, h('option', { value: '' }, 'All blocks'), blocks.map((b) => h('option', { value: b.BlockVarietyID }, L.blockLabel(b))));
   const exportMsg = h('p', { class: 'muted small' });
 
+  // Exports are emailed (CSV attached) to the addresses set in the sheet, not downloaded.
+  const exportButtons = () => [...document.querySelectorAll('#exportLeaves, #exportSummary')];
   async function doExport(type) {
     const filter = { season: seasonSel.value, blockVarietyId: blockSel.value };
-    exportMsg.textContent = 'Preparing…';
+    if (!navigator.onLine) { exportMsg.textContent = 'Emailing needs an internet connection. Try again when you are online.'; return; }
+    exportButtons().forEach((b) => { b.disabled = true; });
+    exportMsg.textContent = 'Sending…';
     try {
-      if (!navigator.onLine) throw new OfflineError('offline');
-      const res = await api('export', { type, ...filter });
-      download(res.filename, res.csv);
-      exportMsg.textContent = `Downloaded ${res.rows} rows (complete history from the spreadsheet).`;
+      const res = await api('emailExport', { type, ...filter });
+      exportMsg.textContent = `✓ Emailed ${res.rows} rows (${res.filename}) to ${res.sentTo.join(' and ')}.`;
     } catch (e) {
-      if (e instanceof AuthError) { exportMsg.textContent = e.message; return; }
-      // Offline: build the same file from what is stored on this tablet.
-      const pick = samples.filter((s) => (!filter.season || (s.Season || L.seasonOf(s.CollectionDate)) === filter.season) &&
-        (!filter.blockVarietyId || s.BlockVarietyID === filter.blockVarietyId));
-      const ids = new Set(pick.map((s) => s.SampleID));
-      const csv = type === 'summary'
-        ? L.toCSV(L.SUMMARY_HEADERS, L.summaryRows(pick, bySample))
-        : L.toCSV(L.LEAF_EXPORT_HEADERS, L.leafExportRows(pick, leaves.filter((l) => ids.has(l.SampleID)), nameOf));
-      const name = `hopfarm_${type === 'summary' ? 'sample_summary' : 'leaf_results'}_tablet_${L.todayLocal()}.csv`;
-      download(name, csv);
-      exportMsg.textContent = `${e instanceof OfflineError ? 'Offline' : `Server error (${e.message})`} — exported the data stored on this tablet instead (last ~13 months).`;
+      exportMsg.textContent = e instanceof OfflineError ? 'Could not reach the server. Try again when you are online.' : e.message;
+    } finally {
+      exportButtons().forEach((b) => { b.disabled = false; });
     }
   }
 
@@ -1321,12 +1315,12 @@ async function viewReports() {
   mount(main(),
     h('div', { class: 'page-head' }, h('h1', {}, 'Reports and Exports')),
     can(role(), 'export') ? h('section', { class: 'card' },
-      h('h2', {}, 'Download for Excel'),
-      h('p', { class: 'muted' }, 'CSV files open directly in Excel. The leaf file has one row per leaf with the sample details on every row; the summary has one row per sample with totals and averages. Both include a WeekStarting column for weekly PivotTables.'),
+      h('h2', {}, 'Email for Excel'),
+      h('p', { class: 'muted' }, 'The CSV is emailed as an attachment and opens in Excel. The leaf file has one row per leaf with the sample details on every row; the summary has one row per sample with totals and averages. Both include a WeekStarting column for weekly PivotTables.'),
       h('div', { class: 'row wrap' }, seasonSel, blockSel),
       h('div', { class: 'row wrap' },
-        h('button', { class: 'btn primary', type: 'button', id: 'exportLeaves', onclick: () => doExport('leaves') }, '⬇ Leaf results CSV (one row per leaf)'),
-        h('button', { class: 'btn primary', type: 'button', id: 'exportSummary', onclick: () => doExport('summary') }, '⬇ Sample summary CSV')),
+        h('button', { class: 'btn primary', type: 'button', id: 'exportLeaves', onclick: () => doExport('leaves') }, '✉ Email leaf results (one row per leaf)'),
+        h('button', { class: 'btn primary', type: 'button', id: 'exportSummary', onclick: () => doExport('summary') }, '✉ Email sample summary')),
       exportMsg) : null,
     h('section', { class: 'card' },
       h('h2', {}, 'Week by week'),

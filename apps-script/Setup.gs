@@ -228,6 +228,9 @@ function onOpen() {
     .addItem('Build sample summary (one row per sample)', 'buildSampleSummary')
     .addItem('Run data quality report', 'buildDataQualityReport')
     .addSeparator()
+    .addItem('Set export email addresses…', 'setExportRecipients')
+    .addItem('Send me a test email', 'sendTestEmail')
+    .addSeparator()
     .addItem('Back up now', 'backUpNow')
     .addItem('Turn on weekly backup', 'enableWeeklyBackup')
     .addItem('Turn off weekly backup', 'disableWeeklyBackup')
@@ -1234,4 +1237,75 @@ function linkCopiedSheets_(setupUrl, plantUrl) {
   setupHopFarmWorkbook();
   return connectionsSummary_() + '\n\nNext:\n1. Deploy → New deployment → Web app (Execute as: Me, Who has access: Anyone).\n' +
     '2. Send the /exec address so the app can be switched over.\n3. Hop Farm → Turn on weekly backup.';
+}
+
+// ---------------------------------------------------------------------------
+// Exports are emailed (CSV attached) instead of downloaded.
+// Who receives them is stored in the script properties; change it with
+// Hop Farm → Set export email addresses…
+// ---------------------------------------------------------------------------
+const EXPORT_RECIPIENTS_PROP = 'EXPORT_RECIPIENTS';
+const DEFAULT_EXPORT_RECIPIENTS = ['growing@nelsonlakeshops.com', 'jason@nelsonlakeshops.com'];
+const EXPORT_EMAIL_RE = /^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/;
+
+/**
+ * The addresses set in the menu. If none were set: the real addresses on the LIVE server, but
+ * only the script owner on a TEST server, so test data is never emailed to the real recipients.
+ */
+function exportRecipients_() {
+  const raw = PropertiesService.getScriptProperties().getProperty(EXPORT_RECIPIENTS_PROP);
+  const list = raw ? parseEmailList_(raw) : [];
+  if (list.length) return list;
+  if (environment_() === 'TEST') return [Session.getEffectiveUser().getEmail()];
+  return DEFAULT_EXPORT_RECIPIENTS.slice();
+}
+
+function parseEmailList_(text) {
+  const seen = {};
+  return String(text || '').split(/[\s,;]+/).map(x => x.trim().toLowerCase()).filter(x => {
+    if (!x || seen[x]) return false;
+    seen[x] = true;
+    return true;
+  });
+}
+
+/** Saves the addresses (comma or space separated). Throws if any is not a valid email address. */
+function setExportRecipients_(text) {
+  const list = parseEmailList_(text);
+  if (!list.length) throw new Error('Enter at least one email address.');
+  const bad = list.filter(x => !EXPORT_EMAIL_RE.test(x));
+  if (bad.length) throw new Error('Not a valid email address: ' + bad.join(', ') + '. Nothing changed.');
+  PropertiesService.getScriptProperties().setProperty(EXPORT_RECIPIENTS_PROP, list.join(','));
+  return list;
+}
+
+function setExportRecipients() {
+  const ui = SpreadsheetApp.getUi();
+  const r = ui.prompt('Export email addresses',
+    'Exports from the app are emailed to these addresses (separate several with commas).\n\nCurrently: ' + exportRecipients_().join(', '),
+    ui.ButtonSet.OK_CANCEL);
+  if (r.getSelectedButton() !== ui.Button.OK) return;
+  try {
+    ui.alert('Saved', 'Exports will be emailed to:\n• ' + setExportRecipients_(r.getResponseText()).join('\n• '), ui.ButtonSet.OK);
+  } catch (e) {
+    ui.alert('Not changed', e.message, ui.ButtonSet.OK);
+  }
+}
+
+/** Sends a short message to `to`. Running it from the menu also gives Google's one-time permission to send email. */
+function sendTestEmail_(to) {
+  MailApp.sendEmail({ to: to, subject: 'Nelson Lakes Hops: test email',
+    body: 'This is a test. Exports from the app will be emailed from this account to: ' + exportRecipients_().join(', ') + '.',
+    name: 'Nelson Lakes Hops app' });
+  return to;
+}
+
+function sendTestEmail() {
+  const ui = SpreadsheetApp.getUi();
+  try {
+    const to = sendTestEmail_(Session.getActiveUser().getEmail());
+    ui.alert('Test email sent', 'Check the inbox of ' + to + '.\n\nExports will be emailed to:\n• ' + exportRecipients_().join('\n• '), ui.ButtonSet.OK);
+  } catch (e) {
+    ui.alert('Could not send', e.message, ui.ButtonSet.OK);
+  }
 }

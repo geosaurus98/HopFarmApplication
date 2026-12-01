@@ -5,7 +5,7 @@
 import * as db from './db.js';
 import * as L from './logic.js';
 import { api, syncSoon, OfflineError, AuthError } from './sync.js';
-import { h, mount, toast, confirmDialog, contentDialog, fmtDate, download, field, clearErrorsOnEdit } from './ui.js';
+import { h, mount, toast, confirmDialog, contentDialog, fmtDate, field, clearErrorsOnEdit } from './ui.js';
 import { PLANT_HELP, sheetHelp, helpSection } from './help.js';
 
 let ctx; // shared helpers from app.js: { main, go, render, session, userNames, photoInput, photoView, notFound, weekBars, displayName }
@@ -444,18 +444,17 @@ async function viewPlantReports() {
   const msg = h('p', { class: 'muted small' });
   async function doExport() {
     const filter = { season: exportSeason.value, blockVarietyId: exportBlock.value };
-    msg.textContent = 'Preparing…';
+    const btn = document.getElementById('exportPlant');
+    if (!navigator.onLine) { msg.textContent = 'Emailing needs an internet connection. Try again when you are online.'; return; }
+    if (btn) btn.disabled = true;
+    msg.textContent = 'Sending…';
     try {
-      if (!navigator.onLine) throw new OfflineError('offline');
-      const res = await api('export', { type: 'plant', ...filter });
-      download(res.filename, res.csv);
-      msg.textContent = `Downloaded ${res.rows} plant checks (complete history from the spreadsheet).`;
+      const res = await api('emailExport', { type: 'plant', ...filter });
+      msg.textContent = `✓ Emailed ${res.rows} plant checks (${res.filename}) to ${res.sentTo.join(' and ')}.`;
     } catch (e) {
-      if (e instanceof AuthError) { msg.textContent = e.message; return; }
-      const pick = checks.filter((c) => (!filter.season || (c.Season || L.seasonOf(c.InspectionDate)) === filter.season) &&
-        (!filter.blockVarietyId || c.BlockVarietyID === filter.blockVarietyId));
-      download(`hopfarm_plant_checks_tablet_${L.todayLocal()}.csv`, L.toCSV(L.PLANT_EXPORT_HEADERS, L.plantExportRows(pick, nameOf)));
-      msg.textContent = `${e instanceof OfflineError ? 'Offline' : `Server error (${e.message})`} — exported the checks stored on this tablet instead.`;
+      msg.textContent = e instanceof OfflineError ? 'Could not reach the server. Try again when you are online.' : e.message;
+    } finally {
+      if (btn) btn.disabled = false;
     }
   }
 
@@ -526,7 +525,7 @@ async function viewPlantReports() {
             h('td', {}, h('a', { href: `#/plant/${c.CheckID}`, class: 'open-check' }, 'Open')));
         }))),
       all.length > MAX_ROWS ? h('p', { class: 'muted small', id: 'latestCapped' },
-        `Showing the latest ${MAX_ROWS} of ${all.length} checks. Choose a shorter period or one block to narrow it down, or download the CSV for everything.`) : null);
+        `Showing the latest ${MAX_ROWS} of ${all.length} checks. Choose a shorter period or one block to narrow it down, or email the CSV for everything.`) : null);
   };
   [tblPeriod, tblBlock].forEach((el) => el.addEventListener('change', drawTable));
 
@@ -537,10 +536,10 @@ async function viewPlantReports() {
       h('p', { class: 'muted small' }, 'Newest first, up to 50. Internode is the highest band measured. ⚠ = leaf damage recorded. Tap Open to see the whole check.'),
       h('div', { class: 'row wrap' }, tblPeriod, tblBlock), tblBox) : null,
     h('section', { class: 'card' },
-      h('h2', {}, 'Download for Excel'),
-      h('p', { class: 'muted' }, 'One row per bay check, with a WeekStarting column for weekly PivotTables.'),
+      h('h2', {}, 'Email for Excel'),
+      h('p', { class: 'muted' }, 'The CSV is emailed as an attachment: one row per bay check, with a WeekStarting column for weekly PivotTables.'),
       h('div', { class: 'row wrap' }, exportSeason, exportBlock),
-      h('button', { class: 'btn primary', type: 'button', id: 'exportPlant', onclick: doExport }, '⬇ Plant checks CSV'),
+      h('button', { class: 'btn primary', type: 'button', id: 'exportPlant', onclick: doExport }, '✉ Email plant checks'),
       msg),
     h('section', { class: 'card' },
       h('h2', {}, 'Growth week by week'),

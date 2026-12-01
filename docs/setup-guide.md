@@ -223,13 +223,33 @@ changes waiting to upload.
 
 ## 7. Getting the data into Excel and seeing trends
 
-From the app: **Reports and Exports**, choose a season and/or block (or leave
-them as *All*), then:
+**Exports are emailed, not downloaded.** From the app: **Reports and Exports**
+(or **Plant Reports**), choose a season and/or block (or leave them as *All*),
+then tap one of the **✉ Email …** buttons. The CSV is sent as an attachment to
+the export addresses, and the screen confirms who it went to. It needs an
+internet connection. Every email sent is recorded in the **AuditLog** tab (who
+asked, what, and where it went).
 
-- **Leaf results CSV**: one row per leaf, with the sample details on every row.
+- **Leaf results**: one row per leaf, with the sample details on every row.
   Use this for detailed analysis.
-- **Sample summary CSV**: one row per sample, with totals, averages per leaf,
+- **Sample summary**: one row per sample, with totals, averages per leaf,
   predator : pest ratio, and the share of leaves with mites. Use this for trends.
+- **Plant checks**: one row per bay check.
+
+**Who receives them:** `growing@nelsonlakeshops.com` and
+`jason@nelsonlakeshops.com`. (A TEST copy of the script emails only the account
+that owns it, with `[TEST]` in the subject, so test data never reaches them
+unless you set the addresses there on purpose.) To change this, open **Hop Farm Data** and choose
+**Hop Farm → Set export email addresses…** (several addresses can be separated
+with commas). The emails are sent from the Google account that owns the script,
+so they come from that account's address.
+
+**One-time setup:** in **Hop Farm Data** choose **Hop Farm → Send me a test
+email** and allow the permission Google asks for (sending email). Then publish a
+new version of the web app (**Deploy → Manage deployments → ✎ → New version →
+Deploy**). Without this permission the app shows "The email could not be sent".
+Google limits how many emails a script can send each day (around 100 on a free
+Google account, 1,500 on Google Workspace), which is far more than needed here.
 
 From the sheet: **Hop Farm → Build leaf results export** or **Build sample
 summary** creates a tab. Then **File → Download → Microsoft Excel (.xlsx)** or
