@@ -424,3 +424,11 @@ table.timeline td:first-child, table.timeline th:first-child { text-align: left;
 .big-tile.visitor { background: #f1d0ee; border-color: var(--green); }
 .big-tile .tile-title { font-size: 1.35rem; }
 .visitor-menu h1 { margin-top: .5rem; }
+
+/* Main Menu: stays a 2 x 2 grid on a phone */
+@media (max-width: 560px) {
+  .tiles.two.home-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
+  .home-grid .tile.section-tile { min-height: 130px; padding: .75rem; }
+  .home-grid .tile.section-tile .tile-title { font-size: 1.15rem; }
+  .home-grid .tile.section-tile .tile-sub { display: none; }
+}
