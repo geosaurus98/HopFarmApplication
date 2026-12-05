@@ -38,6 +38,7 @@ function doPost(e) {
     const who = identify_(body);
     // Actions a set-up tablet can do before anyone has picked their name.
     if (body.action === 'workers') return json_({ ok: true, workers: workersFor_(who), environment: environment_() });
+    if (body.action === 'visitorSignIn') return json_(Object.assign({ ok: true }, visitorSignIn_(who, body)));
     if (body.action === 'registerWorker') return json_(Object.assign({ ok: true, environment: environment_() }, registerWorker_(who, body)));
     const user = who.user;
     if (!user) throw authError_('Choose your name, or sign in with your access code.');
@@ -147,6 +148,38 @@ function workersFor_(who) {
     .filter(u => String(u.UserEmail || '').trim() && toBool_(u.Active) && isWorkerRole_(u.Role))
     .map(publicUser_)
     .sort((a, b) => a.FullName.localeCompare(b.FullName));
+}
+
+/**
+ * A visitor signs in on a set-up tablet after the induction video: name, reason,
+ * optional comment, and that they accept the risk. No account is needed, only the
+ * tablet's key. The app sends the same VisitorID again if a reply is lost, so a
+ * visit is never recorded twice.
+ */
+function visitorSignIn_(who, body) {
+  if (!who.device) throw authError_('Only a tablet set up by an admin or owner can sign visitors in.');
+  const id = String(body.visitorId || '');
+  if (!/^[A-Za-z0-9_-]{6,64}$/.test(id)) throw new Error('Invalid visitor id');
+  const fullName = String(body.fullName || '').trim().replace(/\s+/g, ' ').slice(0, 100);
+  if (fullName.length < 2) throw new Error('Enter your first and last name.');
+  const reason = String(body.reason || '').trim().slice(0, 100);
+  if (!reason) throw new Error('Choose the reason for your visit.');
+  if (body.acceptedRisk !== true) throw new Error('You need to accept the risks to sign in.');
+  const comment = String(body.comment || '').trim().slice(0, 500);
+  let when = new Date(body.signedInAt);
+  const now = new Date();
+  if (isNaN(when.getTime()) || when.getTime() > now.getTime() + 86400000) when = now;
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    ensureSheet_(ssFor_('Visitors'), 'Visitors', SCHEMA.Visitors);
+    if (readTable_('Visitors').some(v => v.VisitorID === id)) return { recorded: true, duplicate: true };
+    appendRows_('Visitors', [{ VisitorID: id, FullName: fullName, SignedInAt: when, Reason: reason, Comment: comment,
+      AcceptedRisk: true, Tablet: who.device.DeviceName }], ssFor_('Visitors'));
+  } finally {
+    lock.releaseLock();
+  }
+  return { recorded: true };
 }
 
 function slug_(text) {

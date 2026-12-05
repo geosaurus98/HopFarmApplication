@@ -94,6 +94,7 @@ number offline, both rows are kept and the data-quality report flags them.
 |---|---|
 | AuditLog | Before → after summary of every change to a completed sample or its leaves (written by the API) |
 | HelpReference | Identification and how-to content shown in the app, with optional image links |
+| Visitors | One row per visitor sign-in on a set-up tablet: VisitorID, FullName, SignedInAt, Reason, Comment, AcceptedRisk, Tablet (in the Users & Setup sheet) |
 
 ## 6. Future: Plant Health Monitoring (§18)
 

@@ -109,6 +109,11 @@ Open questions are in section 5.
   (Trainee: H&S only; User: H&S, Time Sheets and ticked sections), H&S and
   Visitor menus, placeholder pages.
 
+- **1.10.0:** Visitor flow: Visitor → induction video (step 1) → sign in with
+  name, reason, optional comment and a tick accepting the risk (step 2) →
+  visitor menu (Hazard Register). Saved in a **Visitors** tab; works offline
+  and uploads when the tablet is online.
+
 ## 5. Still needed
 
 - Timesheet:

@@ -1,14 +1,22 @@
 // Menus for the sections that are still being built: Health & Safety, Time Sheets
 // and the Visitor menu. Each button leads to a "coming soon" page until its
 // section is built (see docs/home-redesign-plan.md).
+import * as db from './db.js';
 import * as L from './logic.js';
-import { h, mount } from './ui.js';
+import { api, OfflineError } from './sync.js';
+import { h, mount, toast, field } from './ui.js';
 
 let ctx; // shared helpers from app.js: { main, go, session }
 export function initMenus(context) { ctx = context; }
 
 /** Induction video shown to visitors (YouTube). */
 export const INDUCTION_VIDEO_URL = 'https://youtu.be/0Gqb6gp6BmI?si=d_stXyWZZVcQzYqE';
+const INDUCTION_VIDEO_EMBED = 'https://www.youtube-nocookie.com/embed/0Gqb6gp6BmI';
+
+/** Reasons a visitor can choose. */
+export const VISIT_REASONS = Object.freeze(['Meeting', 'Delivery or pick-up', 'Contractor or service', 'Inspection or audit', 'Other']);
+/** The wording the visitor ticks. */
+export const RISK_STATEMENT = 'I have watched the induction video and understand the hazards. I accept the risks of being on the farm.';
 
 /** Health & Safety Reporting buttons: [path, label]. */
 export const HS_ITEMS = Object.freeze([
@@ -33,8 +41,10 @@ export const menuRoutes = [
 
 /** Visitor screens: no sign-in needed, and nothing on them is private. */
 export const visitorRoutes = [
-  [/^#\/visitor$/, viewVisitor, false],
-  [/^#\/visitor\/([\w-]+)$/, viewVisitorPage, false],
+  [/^#\/visitor$/, viewVisitorVideo, false],
+  [/^#\/visitor\/sign-in$/, viewVisitorSignIn, false],
+  [/^#\/visitor\/menu$/, viewVisitorMenu, false],
+  [/^#\/visitor\/hazards$/, viewVisitorHazards, false],
 ];
 
 function guard(section) {
@@ -68,18 +78,104 @@ function viewTimesheets() {
   comingSoon('Time Sheets');
 }
 
-function viewVisitor() {
+// ---------------------------------------------------------------------------
+// Visitors: 1) induction video  2) sign in and accept the risk  3) visitor menu.
+// The sign-in is kept on the tablet until it reaches the server, so it works
+// without internet.
+// ---------------------------------------------------------------------------
+let visitorName = ''; // set once this visitor has signed in; cleared when they leave
+
+function viewVisitorVideo() {
+  visitorName = '';
   mount(ctx.main(),
-    h('div', { class: 'visitor-menu' },
-      h('h1', { class: 'center' }, 'Welcome, visitor'),
-      h('p', { class: 'muted center' }, 'Please watch the induction video and read the hazard register before you go onto the farm.'),
-      h('div', { class: 'tiles two big-tiles', id: 'visitorMenu' },
-        bigTile(INDUCTION_VIDEO_URL, 'Induction Video', 'visitor', { id: 'inductionVideo', target: '_blank', rel: 'noopener' }),
-        bigTile('#/visitor/hazards', 'Hazard Register', 'visitor', { id: 'visitorHazards' })),
-      h('p', { class: 'center' }, h('a', { class: 'btn secondary', href: '#/login' }, 'Back to log-in'))));
+    h('div', { class: 'card narrow wide visitor-step' },
+      h('p', { class: 'step-count' }, 'Step 1 of 2'),
+      h('h1', {}, 'Induction video'),
+      h('p', { class: 'muted' }, 'Please watch this video before you go onto the farm.'),
+      h('div', { class: 'video-frame', id: 'inductionFrame' },
+        h('iframe', {
+          src: INDUCTION_VIDEO_EMBED, title: 'Nelson Lakes Hops induction video', loading: 'lazy',
+          allow: 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture', allowfullscreen: true,
+        })),
+      h('p', { class: 'small center' }, 'Video not showing? ',
+        h('a', { id: 'inductionVideo', href: INDUCTION_VIDEO_URL, target: '_blank', rel: 'noopener' }, 'Open it on YouTube')),
+      h('div', { class: 'row end' },
+        h('a', { class: 'btn secondary', href: '#/login' }, 'Cancel'),
+        h('a', { class: 'btn primary big', id: 'videoNext', href: '#/visitor/sign-in' }, 'Next'))));
 }
 
-function viewVisitorPage(path) {
-  if (path !== 'hazards') return ctx.go('#/visitor');
+function viewVisitorSignIn() {
+  const name = h('input', { id: 'visitorName', type: 'text', autocomplete: 'name', autocapitalize: 'words' });
+  const reason = h('select', { id: 'visitorReason' }, h('option', { value: '' }, 'Choose…'), VISIT_REASONS.map((r) => h('option', { value: r }, r)));
+  const comment = h('textarea', { id: 'visitorComment', rows: 3, placeholder: 'optional' });
+  const accept = h('input', { id: 'visitorAccept', type: 'checkbox', class: 'checkbox' });
+  const msg = h('p', { class: 'error', role: 'alert' });
+  const btn = h('button', { class: 'btn primary big', type: 'submit' }, 'Sign in');
+  async function submit(e) {
+    e.preventDefault();
+    msg.textContent = '';
+    if (name.value.trim().split(/\s+/).length < 2) { msg.textContent = 'Enter your first and last name.'; return; }
+    if (!reason.value) { msg.textContent = 'Choose the reason for your visit.'; return; }
+    if (!accept.checked) { msg.textContent = 'Tick the box to accept the risks.'; return; }
+    btn.disabled = true;
+    const entry = {
+      visitorId: L.uuid(), fullName: name.value.trim().replace(/\s+/g, ' '), reason: reason.value,
+      comment: comment.value.trim(), acceptedRisk: true, signedInAt: new Date().toISOString(),
+    };
+    const queue = (await db.getMeta('visitorQueue')) || [];
+    await db.setMeta('visitorQueue', [...queue, entry]); // safe on the tablet first
+    visitorName = entry.fullName;
+    flushVisitors().catch(() => {});
+    ctx.go('#/visitor/menu');
+  }
+  mount(ctx.main(),
+    h('form', { class: 'card narrow visitor-step', onsubmit: submit, novalidate: true },
+      h('p', { class: 'step-count' }, 'Step 2 of 2'),
+      h('h1', {}, 'Visitor sign-in'),
+      field('Your first and last name', name),
+      field('Reason for your visit', reason),
+      field('Comment (optional)', comment),
+      h('label', { class: 'check-row risk-row', for: 'visitorAccept' }, accept, h('span', { id: 'riskStatement' }, RISK_STATEMENT)),
+      msg,
+      h('div', { class: 'row end' }, h('a', { class: 'btn secondary', href: '#/visitor' }, 'Back'), btn)));
+  name.focus();
+}
+
+/** Sends visitor sign-ins waiting on this tablet. Called after a sign-in and when the log-in screen shows. */
+let flushing = false;
+export async function flushVisitors() {
+  if (flushing || !navigator.onLine) return;
+  flushing = true;
+  try {
+    const device = await db.getMeta('device');
+    if (!device) return;
+    let queue = (await db.getMeta('visitorQueue')) || [];
+    for (const entry of [...queue]) {
+      try {
+        await api('visitorSignIn', entry, { apiUrl: device.apiUrl });
+      } catch (e) {
+        if (e instanceof OfflineError) break; // try again later
+        if (/Invalid|Enter your|Choose the|accept the risks/.test(e.message)) { /* can never be accepted: drop it */ } else break;
+      }
+      queue = (await db.getMeta('visitorQueue') || []).filter((x) => x.visitorId !== entry.visitorId);
+      await db.setMeta('visitorQueue', queue);
+    }
+  } finally { flushing = false; }
+}
+
+function viewVisitorMenu() {
+  if (!visitorName) return ctx.go('#/visitor');
+  mount(ctx.main(),
+    h('div', { class: 'visitor-menu' },
+      h('h1', { class: 'center' }, `Welcome, ${visitorName}`),
+      h('p', { class: 'muted center' }, 'You are signed in. Please read the hazard register before you go onto the farm.'),
+      h('div', { class: 'tiles two big-tiles', id: 'visitorMenu' },
+        bigTile('#/visitor/hazards', 'Hazard Register', 'visitor', { id: 'visitorHazards' }),
+        bigTile(INDUCTION_VIDEO_URL, 'Induction Video', 'visitor', { id: 'inductionAgain', target: '_blank', rel: 'noopener' })),
+      h('p', { class: 'center' }, h('a', { class: 'btn secondary', id: 'visitorDone', href: '#/login', onclick: () => { visitorName = ''; } }, 'Finished'))));
+}
+
+function viewVisitorHazards() {
+  if (!visitorName) return ctx.go('#/visitor');
   comingSoon('Hazard Register');
 }
