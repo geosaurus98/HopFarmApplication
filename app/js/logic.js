@@ -429,16 +429,22 @@ export async function compressImage(file, maxSide = 1600, quality = 0.75) {
 // Plant Health: one check per bay (7 plants between two posts) per visit.
 // Pick-lists exactly as on the farm's paper form; keep in sync with Setup.gs.
 // ===========================================================================
+/** Sections the owner can switch on or off for a User. */
 export const SECTIONS = Object.freeze(['Mites', 'Plant Health']);
+/** Every User and above gets these two as well. */
+export const USER_SECTIONS = Object.freeze(['Time Sheets', 'Health & Safety']);
+export const ALL_SECTIONS = Object.freeze([...SECTIONS, ...USER_SECTIONS]);
+/** Trainees: Health & Safety Reporting only. */
+export const TRAINEE_SECTIONS = Object.freeze(['Health & Safety']);
 
 /** Sections a user can use. Blank/missing = all; administrators always have all. */
 export function userSections(user) {
   if (!user) return [];
-  if (isAdminRole(user.Role)) return [...SECTIONS];
-  if (normalizeRole(user.Role) === 'Trainee') return ['Mites'];
+  if (isAdminRole(user.Role)) return [...ALL_SECTIONS];
+  if (normalizeRole(user.Role) === 'Trainee') return [...TRAINEE_SECTIONS];
   const raw = Array.isArray(user.Sections) ? user.Sections : String(user.Sections || '').split(',');
   const valid = raw.map((x) => String(x).trim()).filter((x) => SECTIONS.includes(x));
-  return valid.length ? valid : [...SECTIONS];
+  return [...(valid.length ? valid : SECTIONS), ...USER_SECTIONS];
 }
 export const hasSection = (user, section) => userSections(user).includes(section);
 

@@ -178,7 +178,7 @@ function registerWorker_(who, body) {
     for (let n = 2; taken.has(username); n++) username = base + n;
     if (!email) email = username + '@workers.hopfarm'; // an ID only; the owner can add details later
     const now = new Date();
-    const rec = { UserEmail: email, Username: username, FullName: fullName, Role: 'Trainee', Sections: 'Mites',
+    const rec = { UserEmail: email, Username: username, FullName: fullName, Role: 'Trainee', Sections: '',
       Active: true, AccessCode: '', CreatedAt: now, UpdatedAt: now };
     table.insert(rec);
     table.flush();
@@ -225,7 +225,7 @@ function publicUser_(u) {
   };
 }
 
-/** Can this user use a section ('Mites' or 'Plant Health')? Administrators can use all. */
+/** Can this user use a section ('Mites', 'Plant Health', 'Time Sheets' or 'Health & Safety')? Admins and owners can use all. */
 function hasSection_(u, section) {
   return isAdmin_(u) || userSections_(u).indexOf(section) !== -1;
 }
@@ -768,7 +768,7 @@ function saveUser_(admin, input, isNew) {
     rec.FullName = fullName;
     rec.Role = role;
     rec.Active = active;
-    if (role === 'Trainee') rec.Sections = 'Mites'; // Trainees: Mite Monitoring only
+    if (role === 'Trainee') rec.Sections = ''; // Trainees: Health & Safety only (set by level, not stored)
     else if (input.Sections !== undefined || !existing) rec.Sections = (sections.length ? sections : SECTIONS).join(', ');
     if (code) rec.AccessCode = code;
     rec.UpdatedAt = now;

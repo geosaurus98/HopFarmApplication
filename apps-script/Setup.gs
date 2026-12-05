@@ -53,7 +53,9 @@ const SCHEMA = {
 };
 
 /** App sections a user can be given (Users.Sections; blank = all). */
-const SECTIONS = ['Mites', 'Plant Health'];
+const SECTIONS = ['Mites', 'Plant Health'];           // the owner can switch these on or off for a User
+const USER_SECTIONS = ['Time Sheets', 'Health & Safety']; // every User and above has these
+const TRAINEE_SECTIONS = ['Health & Safety'];            // Trainees: Health & Safety only
 
 /**
  * Plant check pick-lists, exactly as on the farm's paper form (Nov 2026).
@@ -708,10 +710,12 @@ function buildPlantExport() {
 
 /** Sections this user can use. Blank = all sections. */
 function userSections_(u) {
-  if (normalizeRole_(u.Role) === 'Trainee') return ['Mites'];
+  const role = normalizeRole_(u.Role);
+  if (role === 'Trainee') return TRAINEE_SECTIONS.slice();
+  if (role === 'Admin' || role === 'Owner') return SECTIONS.concat(USER_SECTIONS);
   const raw = String(u.Sections || '').split(',').map(x => x.trim()).filter(Boolean);
   const valid = raw.filter(x => SECTIONS.indexOf(x) !== -1);
-  return valid.length ? valid : SECTIONS.slice();
+  return (valid.length ? valid : SECTIONS.slice()).concat(USER_SECTIONS);
 }
 
 function toCsv_(headers, rows) {

@@ -72,12 +72,12 @@ can add themselves on a set-up tablet. You rarely need to edit this tab by hand.
 - `Username`: for signing in with a code; must be unique.
 - `FullName`: their real name, shown in the app, the name list and exports.
 - `Role`: the person's level, lowest first:
-  - **Trainee**: new starters. Mite Monitoring only (collect and analyse samples;
-    reopens their own analyses for 31 days). Taps their name on a set-up tablet;
-    no code needed. People who add themselves with **I'm new here** start as
-    Trainees. The owner moves them up to User when they're ready.
-  - **User**: collects and analyses samples and does plant checks. Reopens their
-    own analyses for 31 days. Taps their name on a set-up tablet; no code needed.
+  - **Trainee**: new starters. Health & Safety Reporting only. Taps their name on
+    a set-up tablet; no code needed. People who add themselves with **New User**
+    start as Trainees. The owner moves them up to User when they're ready.
+  - **User**: Health & Safety and Time Sheets, plus Mite Monitoring and Plant
+    Health (the owner can switch those two off). Reopens their own mite
+    analyses for 31 days. Taps their name on a set-up tablet; no code needed.
   - **Admin**: everything a User does, plus all completed samples, all samples,
     reports, exports and correcting any sample. Signs in with a code.
   - **Owner**: everything an Admin does, plus people, access codes and tablets.
@@ -202,7 +202,7 @@ so staff don't have to type it.
 5. Tap **Change person** (top right). The tablet now shows **Who's using the
    app?**:
    - workers tap their name, with no password;
-   - someone new taps **I'm new here** and enters their name (this needs Wi-Fi);
+   - someone new taps **New User** and enters their name (this needs Wi-Fi);
    - admins and owners use **Sign in with your access code** underneath.
 
 Each record saves who did it, so several people can share one tablet and their

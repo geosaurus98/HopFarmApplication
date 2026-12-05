@@ -92,6 +92,23 @@ All three lists are **settings the Owner can edit**, not fixed in the code.
 
 Open questions are in section 5.
 
+## 4a. Answers received
+
+- Fortnight starts on **Monday**; the date is set after testing.
+- Payroll export: a basic table is enough for now. Editing data in Google Sheets
+  or connecting to Excel comes later.
+- H&S emails go to Admin@nelsonlakeshops (domain to confirm: `.com` or `.nz`).
+- Visitor log: **name, date/time, reason, optional comment**.
+- Induction video: https://youtu.be/0Gqb6gp6BmI
+- Still to come from Jason: H&S form fields and the PDF locations.
+
+## 4b. Progress
+
+- **Step 1 (1.9.0) built on this branch:** new log-in screen (New User, Visitor,
+  names dropdown, Admin or Owner), colour-coded Main Menu, the new levels
+  (Trainee: H&S only; User: H&S, Time Sheets and ticked sections), H&S and
+  Visitor menus, placeholder pages.
+
 ## 5. Still needed
 
 - Timesheet:

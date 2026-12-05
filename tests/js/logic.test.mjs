@@ -201,9 +201,9 @@ test('plant check: validation', () => {
 });
 
 test('plant check: sections, edit rights, series and stage timeline', () => {
-  assert.deepEqual(L.userSections({ Role: 'Collector', Sections: '' }), ['Mites', 'Plant Health']);
-  assert.deepEqual(L.userSections({ Role: 'Collector', Sections: ['Plant Health'] }), ['Plant Health']);
-  assert.deepEqual(L.userSections({ Role: 'Administrator', Sections: ['Mites'] }), ['Mites', 'Plant Health']);
+  assert.deepEqual(L.userSections({ Role: 'Collector', Sections: '' }), ['Mites', 'Plant Health', 'Time Sheets', 'Health & Safety']);
+  assert.deepEqual(L.userSections({ Role: 'Collector', Sections: ['Plant Health'] }), ['Plant Health', 'Time Sheets', 'Health & Safety']);
+  assert.deepEqual(L.userSections({ Role: 'Administrator', Sections: ['Mites'] }), ['Mites', 'Plant Health', 'Time Sheets', 'Health & Safety']);
   const now = Date.parse('2026-11-15T00:00:00Z');
   const mine = { InspectorEmail: 'a@x', CreatedAt: '2026-11-10T00:00:00Z' };
   const user = { UserEmail: 'a@x', Role: 'Collector', Sections: ['Plant Health'] };
@@ -310,11 +310,14 @@ test('addDays works across month and year ends', () => {
   assert.equal(L.addDays('2026-12-31', 1), '2027-01-01');
 });
 
-test('levels: Trainee < User < Admin < Owner; Trainees get Mite Monitoring only', () => {
+test('levels: Trainee < User < Admin < Owner; Trainees get Health & Safety only', () => {
   assert.deepEqual([...L.ROLES], ['Trainee', 'User', 'Admin', 'Owner']);
-  assert.deepEqual(L.userSections({ Role: 'Trainee', Sections: 'Mites, Plant Health' }), ['Mites']);
+  assert.deepEqual(L.userSections({ Role: 'Trainee', Sections: 'Mites, Plant Health' }), ['Health & Safety']);
   assert.equal(L.hasSection({ Role: 'trainee' }, 'Plant Health'), false);
-  assert.deepEqual(L.userSections({ Role: 'User', Sections: '' }), ['Mites', 'Plant Health']);
+  assert.equal(L.hasSection({ Role: 'trainee' }, 'Mites'), false);
+  assert.equal(L.hasSection({ Role: 'trainee' }, 'Time Sheets'), false);
+  assert.deepEqual(L.userSections({ Role: 'User', Sections: '' }), ['Mites', 'Plant Health', 'Time Sheets', 'Health & Safety']);
+  assert.deepEqual(L.userSections({ Role: 'Admin' }), [...L.ALL_SECTIONS]);
   assert.deepEqual(['Trainee', 'User', 'Admin', 'Owner'].map(L.isWorkerRole), [true, true, false, false]);
   assert.equal(L.can('Trainee', 'createSample'), true);
   assert.equal(L.can('Trainee', 'reports'), false);
