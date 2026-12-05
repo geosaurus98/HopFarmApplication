@@ -5,6 +5,7 @@ import { api, sync, syncSoon, onStatus, refreshCounts, startAutoSync, fetchLeave
 import { h, svg, mount, toast, confirmDialog, choiceDialog, contentDialog, fmtDate, fmtDateTime, fmtAgo, pct, field, statusPill, progressBar, clearErrorsOnEdit } from './ui.js';
 import { DEFAULT_API_URL, APP_VERSION, IS_LIVE_APP, LIVE_API_URL, PREVIOUS_API_URLS, MOVED_API_URLS } from './config.js';
 import { initPlant, plantRoutes } from './plant.js';
+import { initMenus, menuRoutes, visitorRoutes } from './menus.js';
 import { MITE_HELP, PLANT_HELP, sheetHelp, helpSection } from './help.js';
 
 const main = () => document.getElementById('main');
@@ -34,6 +35,7 @@ async function boot() {
   initPlant({
     main, go, render: () => render(), session: () => session, userNames, photoInput, photoView, notFound, weekBars, displayName,
   });
+  initMenus({ main, go, session: () => session });
   // Ask the browser not to evict our data under storage pressure.
   navigator.storage?.persist?.().catch(() => {});
 
@@ -191,6 +193,8 @@ const routes = [
   [/^#\/sync$/, viewSync],
   [/^#\/switch$/, changePerson],
   ...plantRoutes,
+  ...menuRoutes,
+  ...visitorRoutes,
 ];
 
 // Renders run one after another, so a slow screen can never overwrite a newer one.
@@ -215,6 +219,8 @@ const SKIP_ON_BACK = [/^#\/new$/, /^#\/edit\//, /^#\/leaf\//, /^#\/complete\//, 
 const PARENTS = [
   [/^#\/samples\//, '#/mites'], [/^#\/sample\//, '#/mites'], [/^#\/reports$/, '#/mites'], [/^#\/mites$/, '#/'],
   [/^#\/help\/.+/, '#/help'], [/^#\/help$/, '#/'],
+  [/^#\/hs\//, '#/hs'], [/^#\/hs$/, '#/'], [/^#\/timesheets$/, '#/'],
+  [/^#\/visitor\//, '#/visitor'], [/^#\/visitor$/, '#/login'],
   [/^#\/plant-reports$/, '#/plant-health'], [/^#\/plants$/, '#/plant-health'], [/^#\/plant\//, '#/plant-health'], [/^#\/plant-health$/, '#/'],
 ];
 const navStack = [];
@@ -236,8 +242,7 @@ function addBackButton(hash) {
   if (NO_BACK.some((re) => re.test(hash)) || main().querySelector('#backBtn')) return;
   const target = backTarget(hash);
   // A person with one section has it as their home: no Back from it to itself.
-  if (target.hash === '#/' && !(L.hasSection(session.user, 'Mites') && L.hasSection(session.user, 'Plant Health')) &&
-    ['#/mites', '#/plant-health'].includes(hash)) return;
+  if (target.hash === '#/' && session && homeSection() && hash === homeSection().hash) return;
   const btn = h('a', {
     class: 'back-btn', id: 'backBtn', href: target.hash,
     onclick: (e) => {
@@ -251,7 +256,7 @@ function addBackButton(hash) {
 
 async function renderNow() {
   const hash = location.hash || '#/';
-  if (!session && !hash.startsWith('#/login')) { location.hash = '#/login'; return; }
+  if (!session && !hash.startsWith('#/login') && !hash.startsWith('#/visitor')) { location.hash = '#/login'; return; }
   for (const [re, fn, needsAuth = true] of routes) {
     const m = re.exec(hash);
     if (m) {
@@ -309,19 +314,22 @@ async function viewLogin() {
     if (navigator.onLine) await sync().catch(() => {});
     go('#/');
   };
+  const choose = h('select', { id: 'whoSelect', 'aria-label': 'Choose your name', onchange: (e) => {
+    const w = workers.find((x) => x.UserEmail === e.target.value);
+    if (w) pick(w);
+  } }, h('option', { value: '' }, workers.length ? 'Choose your name…' : 'No names yet'),
+  workers.map((w) => h('option', { value: w.UserEmail }, displayName(w))));
   mount(main(),
-    h('div', { class: 'card narrow wide' },
-      h('h1', {}, 'Who’s using the app?'),
-      h('p', { class: 'muted' }, 'Tap your name. No password needed on this tablet.'),
+    h('div', { class: 'card narrow wide login-home' },
+      h('h1', { class: 'login-title' }, 'Please log in'),
       msg,
-      workers.length
-        ? h('div', { class: 'who-list', id: 'whoList' }, workers.map((w) => h('button', { type: 'button', class: 'who-btn', onclick: () => pick(w) }, displayName(w))))
-        : h('p', { id: 'whoList', class: 'muted' }, 'No names yet. Tap "I’m new here" to add yourself.'),
-      h('div', { class: 'row wrap center' },
-        h('a', { class: 'btn primary big', href: '#/login/new' }, '+ I’m new here')),
-      h('p', { class: 'center small' },
-        h('a', { href: '#/login/code' }, 'Admin or owner? Sign in with your access code'),
-        h('br'), h('span', { class: 'muted' }, `This tablet: ${device.name}`))));
+      h('div', { class: 'login-buttons' },
+        h('a', { class: 'login-btn', id: 'newUser', href: '#/login/new' }, 'New User'),
+        h('a', { class: 'login-btn visitor', id: 'visitorBtn', href: '#/visitor' }, 'Visitor')),
+      h('div', { class: 'field', id: 'whoList' }, h('label', { for: 'whoSelect' }, 'Already added? Choose your name'), choose),
+      h('div', { class: 'login-owner' },
+        h('a', { class: 'login-btn small', id: 'ownerBtn', href: '#/login/code' }, 'Admin or Owner')),
+      h('p', { class: 'center small muted' }, `This tablet: ${device.name}`)));
 }
 
 async function viewNewWorker() {
@@ -350,8 +358,8 @@ async function viewNewWorker() {
   }
   mount(main(),
     h('form', { class: 'card narrow', onsubmit: submit, novalidate: true },
-      h('h1', {}, 'I’m new here'),
-      h('p', { class: 'muted' }, 'Add your name once. Next time just tap it on the list.'),
+      h('h1', {}, 'New User'),
+      h('p', { class: 'muted' }, 'Add your name once. Next time choose it from the list.'),
       field('Your first and last name', name),
       field('Email (optional)', email, { hint: 'Only if you want the owner to be able to contact you.' }),
       msg,
@@ -439,19 +447,28 @@ const tile = (href, title, sub, badge, cls = '', id = null) => h('a', { class: `
 const alertBadge = (text) => h('span', { class: 'alert-badge', id: 'mitesAlert' }, text);
 
 /** Home: one big button per section the person can use, then Help (and Manage Users for owners). */
+/** A person with a single section (a Trainee) lands straight in it. */
+function homeSection() {
+  const secs = L.userSections(session.user);
+  if (secs.length !== 1) return null;
+  return { 'Health & Safety': { hash: '#/hs' }, Mites: { hash: '#/mites' }, 'Plant Health': { hash: '#/plant-health' } }[secs[0]] || null;
+}
+
 async function viewHome() {
+  const only = homeSection();
+  if (only) return go(only.hash);
   const mites = L.hasSection(session.user, 'Mites');
   const plants = L.hasSection(session.user, 'Plant Health');
-  // Only one section: go straight to it.
-  if (mites !== plants) return mites ? viewMites() : ctxPlantHome();
   const w = L.mitesWaiting(await db.getAll('samples'));
   const toDo = w.awaiting + w.inProgress;
   const mitesTile = tile('#/mites', 'Mite Monitoring', 'Samples in the field, leaf analysis', null, 'section-tile mites', 'goMites');
   if (toDo) mitesTile.append(alertBadge(`${toDo} to analyse`));
   mount(main(),
     h('div', { class: 'tiles two' },
-      mitesTile,
-      tile('#/plant-health', 'Plant Health', 'Weekly bay checks', null, 'section-tile plants', 'goPlants')),
+      L.hasSection(session.user, 'Time Sheets') ? tile('#/timesheets', 'Time Sheets', '', null, 'section-tile timesheets', 'goTimesheets') : null,
+      L.hasSection(session.user, 'Health & Safety') ? tile('#/hs', 'H&S Reporting', '', null, 'section-tile hs', 'goHs') : null,
+      mites ? mitesTile : null,
+      plants ? tile('#/plant-health', 'Plant Health', '', null, 'section-tile plants', 'goPlants') : null),
     h('div', { class: 'tiles two' },
       tile('#/help', 'Help and Reference', 'Identification photos and how-to'),
       can(role(), 'admin') ? await attentionTile() : null,
@@ -569,6 +586,7 @@ async function viewAttention() {
 
 /** Mite Monitoring: New sample + Analyse; In progress + Completed; admin extras below. */
 async function viewMites() {
+  if (!L.hasSection(session.user, 'Mites')) { toast('Your account does not have access to Mite Monitoring.', 'bad'); return go('#/'); }
   const samples = await db.getAll('samples');
   const count = (st) => samples.filter((s) => s.Status === st).length;
   const allCompleted = can(role(), 'viewAllCompleted');
@@ -1490,7 +1508,7 @@ async function viewUsers() {
       h('div', { class: 'grow' },
         h('div', { class: 'title' }, displayName(u)),
         h('div', { class: 'muted small' }, `${u.Username || '(no username)'}${/@workers\.hopfarm$/i.test(u.UserEmail) ? '' : ` · ${u.UserEmail}`}`),
-        h('div', { class: 'small' }, L.isAdminRole(u.Role) ? 'Everything' : L.userSections(u).map((x) => (x === 'Mites' ? 'Mite Monitoring' : x)).join(' + '))),
+        h('div', { class: 'small' }, L.isAdminRole(u.Role) ? 'Everything' : L.userSections(u).map((x) => ({ Mites: 'Mite Monitoring', 'Health & Safety': 'H&S' }[x] || x)).join(' + '))),
       h('div', { class: 'right' },
         h('span', { class: `pill ${u.Active ? 'role' : 'cancelled'}` }, u.Active ? levelText(u) : `${levelText(u)} — no access`))))),
     h('h2', { class: 'section-heading' }, 'Tablets'),
@@ -1523,8 +1541,8 @@ async function viewUserForm(id) {
   const msg = h('p', { class: 'error', role: 'alert' });
   const saveBtn = h('button', { class: 'btn primary big', type: 'submit' }, isNew ? 'Add person' : 'Save changes');
   const roleHelp = {
-    Trainee: 'New starters. Mite Monitoring only: collects and analyses samples, reopens their own analyses for 31 days. Taps their name on a set-up tablet — no code needed.',
-    User: 'Collects and analyses samples, does plant checks. Reopens their own analyses for 31 days. Taps their name on a set-up tablet — no code needed.',
+    Trainee: 'New starters. Health & Safety Reporting only. Taps their name on a set-up tablet — no code needed.',
+    User: 'Health & Safety, Time Sheets, and the sections ticked below (Mite Monitoring, Plant Health). Reopens their own analyses for 31 days. Taps their name on a set-up tablet — no code needed.',
     Admin: 'Everything a User does, plus all completed and all samples, reports and exports, and correcting any sample. Signs in with a code.',
     Owner: 'Everything an Admin does, plus people, access codes and tablets. Signs in with a code.',
   };
@@ -1541,11 +1559,11 @@ async function viewUserForm(id) {
     const r = roleSel.value;
     secBoxes.forEach((b) => {
       b.disabled = readOnly || r !== 'User';
-      if (r === 'Trainee') b.checked = b.value === 'Mites';
+      if (r === 'Trainee') b.checked = false;
       else if (L.isAdminRole(r)) b.checked = true;
     });
-    secHint.textContent = r === 'Trainee' ? 'Trainees can use Mite Monitoring only. Change their level to User to give more.'
-      : L.isAdminRole(r) ? 'Admins and owners can always use everything.' : 'Choose what this person can use.';
+    secHint.textContent = r === 'Trainee' ? 'Trainees can use Health & Safety Reporting only. Change their level to User to give more.'
+      : L.isAdminRole(r) ? 'Admins and owners can always use everything.' : 'Every User has Health & Safety and Time Sheets. Choose which of these they can also use.';
   };
   roleSel.addEventListener('change', () => {
     // Moving a Trainee up to User: start them with every section ticked.

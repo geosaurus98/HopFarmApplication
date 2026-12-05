@@ -403,3 +403,24 @@ table.timeline td:first-child, table.timeline th:first-child { text-align: left;
 .latest-checks td.leaf-fill.light { color: #2b2b00; }
 /* Latest checks: every column centred */
 .latest-checks th, .latest-checks td, .latest-checks td.num { text-align: center; }
+
+/* ---------- Log-in home, Main Menu colours, H&S and Visitor menus ---------- */
+.login-title { text-align: center; color: var(--green); text-transform: uppercase; letter-spacing: .02em; }
+.login-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin: 1.25rem 0; }
+.login-btn { display: flex; align-items: center; justify-content: center; min-height: 88px; border-radius: 14px; border: 3px solid var(--green); background: #fff; color: #000; font-size: 1.3rem; font-weight: 700; text-decoration: none; text-align: center; }
+.login-btn.visitor { background: #f1d0ee; }
+.login-btn.small { min-height: 56px; padding: 0 1.25rem; font-size: 1rem; }
+.login-btn:active { filter: brightness(.95); }
+.login-home select { width: 100%; min-height: 56px; font-size: 1.15rem; }
+.login-owner { display: flex; justify-content: flex-end; margin: 1.5rem 0 .5rem; }
+.tile.section-tile.timesheets { background: linear-gradient(135deg, #1f5c99, #2a6fb5); }
+.tile.section-tile.hs { background: #ff7f82; color: #000; }
+.tile.section-tile.mites { background: #1a6b21; }
+.tile.section-tile.plants { background: #4fa72f; }
+.tile.section-tile .tile-title { text-align: center; }
+.tile.section-tile { align-items: center; justify-content: center; }
+.big-tiles .big-tile { min-height: 120px; align-items: center; justify-content: center; text-align: center; border: 3px solid #0d2e24; border-radius: 16px; color: #000; }
+.big-tile.hs { background: #ff7f82; }
+.big-tile.visitor { background: #f1d0ee; border-color: var(--green); }
+.big-tile .tile-title { font-size: 1.35rem; }
+.visitor-menu h1 { margin-top: .5rem; }

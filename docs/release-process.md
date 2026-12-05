@@ -108,6 +108,14 @@ of the web app. Check **Hop Farm → Set export email addresses…** shows the r
 addresses. Do this in the TEST script first. A TEST script emails only the account that
 owns it (subject starts with `[TEST]`) unless you set addresses there.
 
+## Server changes in 1.9.0
+
+1.9.0 changes who can use what: Trainees get Health & Safety only, and every
+User gets Health & Safety and Time Sheets. Paste the new `Setup.gs` and
+`Api.gs` into TEST, then LIVE, and publish a new version. Existing Trainees stop
+seeing Mite Monitoring, so tell them before the release. The new menus (Time
+Sheets, H&S, Visitor) are placeholders until their sections are built.
+
 ## Rules of thumb
 
 - Never test with the live app or the live sheets.

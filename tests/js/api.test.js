@@ -91,7 +91,7 @@ test('login by username or email, checks code and active flag; never returns acc
   const g = createSeededGas();
   const byName = g.post({ action: 'login', login: ' Lee ', code: '333333' });
   assert.equal(byName.ok, true);
-  assert.deepEqual(byName.user, { UserEmail: 'lab@farm.nz', Username: 'lee', FullName: 'Lee Analyst', Role: 'User', Sections: ['Mites', 'Plant Health'], Active: true });
+  assert.deepEqual(byName.user, { UserEmail: 'lab@farm.nz', Username: 'lee', FullName: 'Lee Analyst', Role: 'User', Sections: ['Mites', 'Plant Health', 'Time Sheets', 'Health & Safety'], Active: true });
   const ok = g.post({ action: 'login', login: 'LAB@farm.nz ', code: '333333' });
   assert.equal(ok.ok, true);
   assert.equal(ok.user.Role, 'User');
@@ -216,7 +216,7 @@ test('full analysis workflow, completion below target, export one row per leaf',
   push(g, COL, [newSample('sample-0001')]);
   const ops = [{ table: 'Samples', id: 'sample-0001', patch: { Status: 'Analysis In Progress', AnalysisStartedAt: '2026-11-04T00:00:00Z', AnalysisStartedBy: 'lab@farm.nz' } }];
   for (let n = 1; n <= 3; n++) ops.push(newLeaf(`leaf-0000${n}`, 'sample-0001', n, counts(n, 1, 2, 0, n === 3 ? 1 : 0)));
-  ops.push({ table: 'Samples', id: 'sample-0001', patch: { Status: 'Analysis Complete', AnalysisCompletedAt: '2026-11-04T02:00:00Z', CompletedBy: 'lab@farm.nz', ActualLeafCount: 3, EarlyCompletionReason: 'Damaged leaves' } });
+  ops.push({ table: 'Samples', id: 'sample-0001', patch: { Status: 'Analysis Complete', AnalysisCompletedAt: new Date(Date.now() - 86400000).toISOString(), CompletedBy: 'lab@farm.nz', ActualLeafCount: 3, EarlyCompletionReason: 'Damaged leaves' } });
   const res = push(g, LAB, ops);
   assert.ok(res.results.every((r) => r.ok), JSON.stringify(res.results));
   const [s] = g.table('Samples');
@@ -584,9 +584,9 @@ test('sections: people only reach the parts of the app they are given', () => {
   const save = (user) => g.post({ action: 'saveUser', ...ADMIN, isNew: true, user });
   const p = save({ UserEmail: 'pat@farm.nz', Username: 'pat', FullName: 'Pat Plants', Role: 'Collector', Sections: ['Plant Health'], AccessCode: '515151' });
   assert.equal(p.ok, true, p.error);
-  assert.deepEqual(p.user.Sections, ['Plant Health']);
+  assert.deepEqual(p.user.Sections, ['Plant Health', 'Time Sheets', 'Health & Safety']);
   const PAT = { login: 'pat', code: '515151' };
-  assert.deepEqual(g.post({ action: 'login', ...PAT }).user.Sections, ['Plant Health']);
+  assert.deepEqual(g.post({ action: 'login', ...PAT }).user.Sections, ['Plant Health', 'Time Sheets', 'Health & Safety']);
   assert.match(push(g, PAT, [newSample('sample-0001', { CollectorEmail: 'pat@farm.nz' })]).results[0].error, /does not have access to Mite Monitoring/);
   assert.equal(push(g, PAT, [plantCheck('check-0001', { InspectorEmail: 'pat@farm.nz' })]).results[0].ok, true);
   push(g, LAB, [newSample('sample-0002', { CollectorEmail: 'lab@farm.nz' })]);
@@ -602,7 +602,7 @@ test('sections: people only reach the parts of the app they are given', () => {
   assert.equal(g.post({ action: 'pull', ...MAX }).plantChecks.length, 0);
   assert.match(save({ UserEmail: 'nil@farm.nz', Username: 'nil', FullName: 'No One', Role: 'Collector', Sections: [] }).error, /at least one section/);
   // Existing users with a blank Sections cell keep everything.
-  assert.deepEqual(g.post({ action: 'login', login: 'cole', code: '222222' }).user.Sections, ['Mites', 'Plant Health']);
+  assert.deepEqual(g.post({ action: 'login', login: 'cole', code: '222222' }).user.Sections, ['Mites', 'Plant Health', 'Time Sheets', 'Health & Safety']);
 });
 
 test('plant pick-lists and export columns match between server and app', async () => {
@@ -695,6 +695,10 @@ test('tablet sign-in: set up once, workers pick their name or add themselves, no
   const sam2 = g.post({ action: 'registerWorker', device, fullName: 'Sam Wilson-Jones', email: 'SJ@farm.nz' });
   assert.equal(sam2.user.UserEmail, 'sj@farm.nz');
   assert.ok(g.post({ action: 'workers', device }).workers.some((w) => w.FullName === 'Sam Wilson'));
+
+  // The owner moves Sam up to User so he can do mite work.
+  const up = g.post({ action: 'saveUser', ...ADMIN, user: { UserEmail: sam.user.UserEmail, Username: sam.user.Username, FullName: 'Sam Wilson', Role: 'User', Active: true } });
+  assert.equal(up.ok, true, up.error);
 
   // Work done by several people on the tablet uploads in one go, each change checked
   // against the person who made it.
@@ -867,22 +871,23 @@ test('roles typed by hand in any capitalisation still work', () => {
   assert.match(g.post({ action: 'login', login: 'ana', code: '111111' }).error, /no valid role/);
 });
 
-test('Trainees: Mite Monitoring only, pick their name on a tablet; new self-added people start as Trainees', () => {
+test('Trainees: Health & Safety only, pick their name on a tablet; new self-added people start as Trainees', () => {
   const g = createSeededGas({ split: true });
   const reg = g.post({ action: 'registerDevice', ...ADMIN, deviceName: 'Field tablet' });
   const device = { id: reg.device.id, token: reg.device.token };
   const sam = g.post({ action: 'registerWorker', device, fullName: 'Sam New' }).user;
   assert.equal(sam.Role, 'Trainee');
-  assert.deepEqual(sam.Sections, ['Mites']);
+  assert.deepEqual(sam.Sections, ['Health & Safety']);
   assert.ok(g.post({ action: 'workers', device }).workers.some((w) => w.FullName === 'Sam New'), 'on the name list');
   const asSam = { device, worker: sam.UserEmail };
   assert.equal(g.post({ action: 'login', ...asSam }).user.Role, 'Trainee');
 
-  // Mites: allowed. Plant Health: refused, even if Sections in the sheet say otherwise.
+  // Mites and Plant Health: refused, even if Sections in the sheet say otherwise.
   const users = g.setup.sheets.Users.data;
   users[users.findIndex((r) => r.includes(sam.UserEmail))][users[0].indexOf('Sections')] = 'Mites, Plant Health';
   let r = push(g, asSam, [newSample('sample-tr01', { CollectorEmail: sam.UserEmail })]);
-  assert.equal(r.results[0].ok, true, r.results[0].error);
+  assert.equal(r.results[0].ok, false);
+  assert.match(r.results[0].error, /Mite Monitoring/);
   r = push(g, asSam, [plantCheck('check-tr01', { InspectorEmail: sam.UserEmail })]);
   assert.equal(r.results[0].ok, false);
   assert.match(r.results[0].error, /Plant Health/);
@@ -891,12 +896,12 @@ test('Trainees: Mite Monitoring only, pick their name on a tablet; new self-adde
   const save = (user, isNew = false) => g.post({ action: 'saveUser', ...ADMIN, isNew, user });
   let s = save({ UserEmail: sam.UserEmail, Username: sam.Username, FullName: 'Sam New', Role: 'User', Active: true, Sections: ['Mites', 'Plant Health'] });
   assert.equal(s.ok, true, s.error);
-  assert.deepEqual(s.user.Sections, ['Mites', 'Plant Health']);
+  assert.deepEqual(s.user.Sections, ['Mites', 'Plant Health', 'Time Sheets', 'Health & Safety']);
   s = save({ UserEmail: 'tia@farm.nz', Username: 'tia', FullName: 'Tia Trainee', Role: 'trainee', Sections: ['Plant Health'] }, true);
   assert.equal(s.ok, true, s.error);
   assert.equal(s.user.Role, 'Trainee');
   assert.equal(s.user.AccessCode, '', 'no code needed');
-  assert.deepEqual(s.user.Sections, ['Mites'], 'Trainees get Mite Monitoring only');
+  assert.deepEqual(s.user.Sections, ['Health & Safety'], 'Trainees get Health & Safety only');
 });
 
 test('adding a person: email is optional (an ID is made from the username)', () => {

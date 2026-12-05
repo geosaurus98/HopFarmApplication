@@ -40,8 +40,8 @@ test('shared tablet: collect offline, analyse leaf by leaf, complete, admin repo
   /** On the set-up tablet: change person, then tap a name. */
   async function pickName(name) {
     await page.goto(`${url}/#/switch`);
-    await page.waitForSelector('#whoList');
-    await page.click(`.who-btn:has-text("${name}")`);
+    await page.waitForSelector('#whoSelect');
+    await page.selectOption('#whoSelect', { label: name });
     await page.waitForSelector('.tiles');
   }
   async function syncNow() {
@@ -74,16 +74,20 @@ test('shared tablet: collect offline, analyse leaf by leaf, complete, admin repo
 
     // ---- Workers tap their name: no password ----
     await page.goto(`${url}/#/switch`);
-    await page.waitForSelector('#whoList');
-    assert.deepEqual(await page.$$eval('.who-btn', (els) => els.map((e) => e.textContent)), ['Cole Collector', 'Lee Analyst']);
+    await page.waitForSelector('#whoSelect');
+    assert.deepEqual(await page.$$eval('#whoSelect option', (els) => els.filter((e) => e.value).map((e) => e.textContent)), ['Cole Collector', 'Lee Analyst']);
+    assert.ok(await page.isVisible('#newUser') && await page.isVisible('#visitorBtn') && await page.isVisible('#ownerBtn'), 'New User, Visitor and Owner buttons');
     await shot('01-who');
-    await page.click('.who-btn:has-text("Cole Collector")');
+    await page.selectOption('#whoSelect', { label: 'Cole Collector' });
     await page.waitForSelector('.tiles');
     assert.ok(await page.isVisible('text=Cole Collector · User'));
     assert.equal(await page.isVisible('text=Manage Users'), false, 'owners only');
     await page.waitForSelector('#syncBadge:has-text("All synced")');
 
-    // Home: one button per section; Mite Monitoring page in the requested rows.
+    // Home: one coloured button per section, for a User: Time Sheets, H&S, Mites, Plant Health.
+    assert.deepEqual(await page.$$eval('.tile.section-tile .tile-title', (t) => t.map((x) => x.textContent)),
+      ['Time Sheets', 'H&S Reporting', 'Mite Monitoring', 'Plant Health']);
+    await shot('01b-main-menu');
     await page.click('#goMites');
     await page.waitForSelector('text=New Mite Sample');
     const tiles = await page.$$eval('.tiles.two', (rows) => rows.map((r) => [...r.querySelectorAll('.tile-title')].map((t) => t.textContent)));
@@ -372,14 +376,39 @@ test('shared tablet: collect offline, analyse leaf by leaf, complete, admin repo
 
     // "I'm new here" on the tablet.
     await page.goto(`${url}/#/switch`);
-    await page.click('text=I’m new here');
+    await page.click('#newUser');
     await page.fill('#fullName', 'Kiri Tane');
     await page.click('button:has-text("Add me")');
-    // New people start as Trainees: straight into Mite Monitoring, no Plant Health.
-    await page.waitForSelector('text=New Mite Sample');
+    // New people start as Trainees: straight into Health & Safety Reporting, nothing else.
+    await page.waitForSelector('#hsMenu');
     assert.ok(await page.isVisible('text=Kiri Tane · Trainee'));
     assert.equal(await page.isVisible('#goPlants'), false);
-    assert.ok(g.table('Users').some((u) => u.FullName === 'Kiri Tane' && u.Role === 'Trainee' && u.Sections === 'Mites'));
+    assert.equal(await page.isVisible('#goMites'), false);
+    assert.equal(await page.isVisible('#backBtn'), false, 'H&S is a Trainee\'s home');
+    assert.deepEqual(await page.$$eval('#hsMenu .tile-title', (t) => t.map((x) => x.textContent)),
+      ['Near-miss Form', 'Accident Form', 'Safety Observation Form', 'New Hazard Form', 'Hazard Register', 'Policies', "S.O.P's", 'Videos']);
+    await shot('01c-hs-menu');
+    await page.click('text=Near-miss Form');
+    await page.waitForSelector('#comingSoon');
+    await page.click('#backBtn');
+    await page.waitForSelector('#hsMenu');
+    // A Trainee can't open other sections by address.
+    await page.goto(`${url}/#/mites`);
+    await page.waitForSelector('#hsMenu');
+    assert.ok(g.table('Users').some((u) => u.FullName === 'Kiri Tane' && u.Role === 'Trainee' && u.Sections === ''));
+
+    // Visitor: no sign-in; the induction video and the hazard register only.
+    await page.goto(`${url}/#/switch`);
+    await page.click('#visitorBtn');
+    await page.waitForSelector('#visitorMenu');
+    assert.match(await page.getAttribute('#inductionVideo', 'href'), /youtu\.be\/0Gqb6gp6BmI/);
+    await shot('01d-visitor');
+    await page.click('#visitorHazards');
+    await page.waitForSelector('#comingSoon');
+    await page.click('#backBtn');
+    await page.waitForSelector('#visitorMenu');
+    await page.click('text=Back to log-in');
+    await page.waitForSelector('#whoSelect');
 
     // Server unreachable: changes wait safely.
     await codeSignIn('ana', '111111');

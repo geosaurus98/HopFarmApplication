@@ -37,8 +37,8 @@ test('plant health: weekly bay check offline, conditional questions, sync, repor
   /** On the set-up tablet: change person, then tap a name. */
   async function pickName(name) {
     await page.goto(`${url}/#/switch`);
-    await page.waitForSelector('#whoList');
-    await page.click(`.who-btn:has-text("${name}")`);
+    await page.waitForSelector('#whoSelect');
+    await page.selectOption('#whoSelect', { label: name });
     await page.waitForSelector('.tiles');
   }
   async function syncNow() {
@@ -217,7 +217,7 @@ test('plant health: weekly bay check offline, conditional questions, sync, repor
     await page.goto(`${url}/#/user/new`);
     await page.fill('#FullName', 'Pat Plants');
     await page.fill('#UserEmail', 'pat@farm.nz');
-    // New people start as Trainees: Mite Monitoring only, sections locked.
+    // New people start as Trainees: Health & Safety only, sections locked.
     assert.equal(await page.inputValue('#Role'), 'Trainee');
     assert.equal(await page.isDisabled('#section-PlantHealth'), true);
     assert.equal(await page.isChecked('#section-PlantHealth'), false);
@@ -226,7 +226,9 @@ test('plant health: weekly bay check offline, conditional questions, sync, repor
     await page.click('button:has-text("Add person")');
     await page.waitForSelector('#noCodeNote');
     await pickName('Pat Plants');
-    assert.ok(await page.isVisible('text=New Plant Check'), 'goes straight to Plant Health');
+    assert.ok(await page.isVisible('#goHs') && await page.isVisible('#goTimesheets'), 'every User has H&S and Time Sheets');
+    await page.click('#goPlants');
+    await page.waitForSelector('text=New Plant Check');
     assert.equal(await page.isVisible('text=New Mite Sample'), false);
     assert.equal(await page.isVisible('#goMites'), false);
     // Users see their own checks only.

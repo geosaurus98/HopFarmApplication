@@ -23,8 +23,9 @@
 
 | Level | Can |
 |---|---|
-| **Trainee** | Mite Monitoring only: collect and analyse samples, reopen their own analyses for 31 days. New people who add themselves on a tablet start here. (Added Nov 2026.) |
-| **User** | Collect and analyse mite samples, do plant checks. See their own completed analyses and reopen or correct them for 31 days. Cancel samples they collected before analysis starts. |
+| **Visitor** | No sign-in. The Visitor button on the tablet's log-in screen shows the induction video and the hazard register only. (Dec 2026.) |
+| **Trainee** | Health & Safety Reporting only. New people who add themselves on a tablet start here. (Added Nov 2026; changed from Mite Monitoring to Health & Safety in Dec 2026.) |
+| **User** | Health & Safety and Time Sheets; collect and analyse mite samples and do plant checks unless the owner switches those off. See their own completed analyses and reopen or correct them for 31 days. Cancel samples they collected before analysis starts. |
 | **Admin** | User, plus all completed samples, all samples, reports, exports, data quality, and correcting or reopening any sample at any time. |
 | **Owner** | Admin, plus people, access codes and tablets. Other owners are view-only in the app. |
 
