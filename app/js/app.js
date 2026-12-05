@@ -464,7 +464,7 @@ async function viewHome() {
   const mitesTile = tile('#/mites', 'Mite Monitoring', 'Samples in the field, leaf analysis', null, 'section-tile mites', 'goMites');
   if (toDo) mitesTile.append(alertBadge(`${toDo} to analyse`));
   mount(main(),
-    h('div', { class: 'tiles two' },
+    h('div', { class: 'tiles two home-grid' },
       L.hasSection(session.user, 'Time Sheets') ? tile('#/timesheets', 'Time Sheets', '', null, 'section-tile timesheets', 'goTimesheets') : null,
       L.hasSection(session.user, 'Health & Safety') ? tile('#/hs', 'H&S Reporting', '', null, 'section-tile hs', 'goHs') : null,
       mites ? mitesTile : null,
