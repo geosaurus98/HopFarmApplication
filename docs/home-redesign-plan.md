@@ -58,17 +58,46 @@ One sheet per employee, one row per day.
   - *Break time?*: a worked day with no lunch break entered.
 - Weekly total at the foot (35.50 hrs in the example).
 
+### Lists (from the current timesheet)
+
+All three lists are **settings the Owner can edit**, not fixed in the code.
+
+- **Tasks (22):** Administration, Cleaning, Cultivating, Fertilising (foliar,
+  solid, fertigation), Harvest - Drying/Baling, Harvest - Field, Harvest -
+  Picker, Mowing & Slashing (maintenance), Pest Control, R&M (Buildings), R&M
+  (Fences/Gardens), R&M (Picking Shed), R&M (Plant & Machinery), Stringing,
+  Tailing/Cutting, Vine Training, Weed Spraying, Development - Fences / Ground
+  prep / Irrigation / Nursery/Planting / Posts & Wires.
+- **Blocks / places:** All, the hop blocks (A1 to N4), YUZU, UME, Nursery,
+  Other, and places: Smoko Room, Mole Lodge, Kailoura Units, Offices,
+  Workshop, Picker 1 and 2, Kiln 1 and 2, Energy Shed 1 and 2, Pump Shed,
+  13A/13B/13C/17 Mole Road, Base Hut, REM Woolshed.
+- **Leave:** Annual Leave, Alternative Leave, Sick Leave, Stat Holiday, Leave
+  Without Pay, Other.
+- The sheet also lists varieties (Cascade, Motueka, Nelson Sauvin, Paradisi,
+  Rakau, Riwaka, Southern Cross, Comet, SBH-02, SBH-04, Trial, Ume, Yuzu,
+  Other). These belong to the block list and aren't needed for timesheets.
+
+### How it works in the app
+
+- **Enter per day.** A person opens a day, enters start, finish, break and
+  leave, then adds task lines (task, block, time) with no fixed limit.
+- **See what's entered.** A fortnight view shows each day's hours, any
+  allocation or break warning, and the fortnight total, so people can check
+  and correct earlier days.
+- **Fortnightly.** The period is 14 days; the start date is a setting.
+- **Approvers.** A few named people, set in a setting (not tied to Admin).
+  They see everyone's timesheets, approve or return them, and export.
+- Works offline and syncs, like mite samples.
+
 Open questions are in section 5.
 
 ## 5. Still needed
 
 - Timesheet:
-  - What are the task and block lists? Blocks could reuse the mite blocks plus
-    places like Smoko Room, All.
-  - Is three tasks per day a limit, or should it grow as needed?
-  - Who sees and approves timesheets, and what does the Admin report show?
-  - Is the week fixed (Mon–Sun, 14 days shown, so fortnightly)?
-  - Does the leave list include sick, public holiday, unpaid?
+  - Should approved days lock so they can't be edited?
+  - Fortnight start date, and which day pay runs close on.
+  - Export format for payroll (same as the Excel layout?).
 - H&S: the form fields, who gets the emails, whether photos can be attached.
 - Visitor: what the visitor logs (name, company, who they're visiting?).
 - Hazard Register and Policies: where the PDFs live (Drive folder?).
