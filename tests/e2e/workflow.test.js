@@ -397,17 +397,45 @@ test('shared tablet: collect offline, analyse leaf by leaf, complete, admin repo
     await page.waitForSelector('#hsMenu');
     assert.ok(g.table('Users').some((u) => u.FullName === 'Kiri Tane' && u.Role === 'Trainee' && u.Sections === ''));
 
-    // Visitor: no sign-in; the induction video and the hazard register only.
+    // Visitor: no sign-in. Video, then name + reason + accept the risk, then the visitor menu.
     await page.goto(`${url}/#/switch`);
     await page.click('#visitorBtn');
-    await page.waitForSelector('#visitorMenu');
+    await page.waitForSelector('#inductionFrame');
+    assert.match(await page.getAttribute('#inductionFrame iframe', 'src'), /embed\/0Gqb6gp6BmI/);
     assert.match(await page.getAttribute('#inductionVideo', 'href'), /youtu\.be\/0Gqb6gp6BmI/);
-    await shot('01d-visitor');
+    await shot('01d-visitor-video');
+    await page.click('#videoNext');
+    await page.waitForSelector('#visitorName');
+    await shot('01e-visitor-signin');
+    // Can't sign in without the details and the tick.
+    await page.click('button:has-text("Sign in")');
+    assert.match(await page.textContent('form p.error[role=alert]'), /first and last name/);
+    await page.fill('#visitorName', 'Vera Visitor');
+    await page.click('button:has-text("Sign in")');
+    assert.match(await page.textContent('form p.error[role=alert]'), /reason/);
+    await page.selectOption('#visitorReason', 'Delivery or pick-up');
+    await page.click('button:has-text("Sign in")');
+    assert.match(await page.textContent('form p.error[role=alert]'), /accept the risks/);
+    await page.fill('#visitorComment', 'Dropping off parts');
+    await page.check('#visitorAccept');
+    await page.click('button:has-text("Sign in")');
+    await page.waitForSelector('#visitorMenu');
+    assert.ok(await page.isVisible('text=Welcome, Vera Visitor'));
+    await shot('01f-visitor-menu');
+    await page.waitForFunction(() => true);
+    for (let n = 0; n < 40 && !g.table('Visitors', g.setup).length; n++) await page.waitForTimeout(100);
+    const [v] = g.table('Visitors', g.setup);
+    assert.deepEqual([v.FullName, v.Reason, v.Comment, v.AcceptedRisk, v.Tablet], ['Vera Visitor', 'Delivery or pick-up', 'Dropping off parts', true, 'Field tablet 1']);
     await page.click('#visitorHazards');
     await page.waitForSelector('#comingSoon');
     await page.click('#backBtn');
     await page.waitForSelector('#visitorMenu');
-    await page.click('text=Back to log-in');
+    await page.click('#visitorDone');
+    await page.waitForSelector('#whoSelect');
+    // Opening the visitor menu by address, without signing in, goes back to the video.
+    await page.goto(`${url}/#/visitor/menu`);
+    await page.waitForSelector('#inductionFrame');
+    await page.goto(`${url}/#/login`);
     await page.waitForSelector('#whoSelect');
 
     // Server unreachable: changes wait safely.

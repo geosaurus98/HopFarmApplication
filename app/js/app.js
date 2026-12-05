@@ -5,7 +5,7 @@ import { api, sync, syncSoon, onStatus, refreshCounts, startAutoSync, fetchLeave
 import { h, svg, mount, toast, confirmDialog, choiceDialog, contentDialog, fmtDate, fmtDateTime, fmtAgo, pct, field, statusPill, progressBar, clearErrorsOnEdit } from './ui.js';
 import { DEFAULT_API_URL, APP_VERSION, IS_LIVE_APP, LIVE_API_URL, PREVIOUS_API_URLS, MOVED_API_URLS } from './config.js';
 import { initPlant, plantRoutes } from './plant.js';
-import { initMenus, menuRoutes, visitorRoutes } from './menus.js';
+import { initMenus, menuRoutes, visitorRoutes, flushVisitors } from './menus.js';
 import { MITE_HELP, PLANT_HELP, sheetHelp, helpSection } from './help.js';
 
 const main = () => document.getElementById('main');
@@ -213,14 +213,15 @@ function render() {
 // you've finished with); if there's none, to the screen "above" this one.
 // ---------------------------------------------------------------------------
 const NO_BACK = [/^#?\/?$/, /^#\/login/, /^#\/switch$/, /^#\/new$/, /^#\/edit\//, /^#\/leaf\//, /^#\/complete\//,
-  /^#\/plant\/new$/, /^#\/plant\/edit\//, /^#\/user\//];
+  /^#\/plant\/new$/, /^#\/plant\/edit\//, /^#\/user\//,
+  /^#\/visitor$/, /^#\/visitor\/sign-in$/, /^#\/visitor\/menu$/];
 // Screens you shouldn't land back on: forms already saved or left.
 const SKIP_ON_BACK = [/^#\/new$/, /^#\/edit\//, /^#\/leaf\//, /^#\/complete\//, /^#\/plant\/new$/, /^#\/plant\/edit\//, /^#\/user\//, /^#\/switch$/, /^#\/login/];
 const PARENTS = [
   [/^#\/samples\//, '#/mites'], [/^#\/sample\//, '#/mites'], [/^#\/reports$/, '#/mites'], [/^#\/mites$/, '#/'],
   [/^#\/help\/.+/, '#/help'], [/^#\/help$/, '#/'],
   [/^#\/hs\//, '#/hs'], [/^#\/hs$/, '#/'], [/^#\/timesheets$/, '#/'],
-  [/^#\/visitor\//, '#/visitor'], [/^#\/visitor$/, '#/login'],
+  [/^#\/visitor\/hazards$/, '#/visitor/menu'],
   [/^#\/plant-reports$/, '#/plant-health'], [/^#\/plants$/, '#/plant-health'], [/^#\/plant\//, '#/plant-health'], [/^#\/plant-health$/, '#/'],
 ];
 const navStack = [];
@@ -297,6 +298,7 @@ async function viewLogin() {
   const device = await db.getMeta('device');
   if (!device) return viewCodeLogin();
   if (main().querySelector('#whoList')) return;
+  flushVisitors().catch(() => {});
   let workers = (await db.getAll('users')).filter((u) => L.isWorkerRole(u.Role) && u.Active !== false);
   const msg = h('p', { class: 'error', role: 'alert' });
   if (navigator.onLine) {

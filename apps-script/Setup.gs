@@ -18,6 +18,8 @@ const SCHEMA = {
   Users: ['UserEmail', 'Username', 'FullName', 'Role', 'Sections', 'Active', 'AccessCode', 'CreatedAt', 'UpdatedAt'],
   // Shared tablets an admin/owner has set up, so workers can sign in by picking their name.
   Devices: ['DeviceID', 'DeviceName', 'TokenHash', 'AddedBy', 'AddedAt', 'Active'],
+  // Visitors who signed in on a set-up tablet after the induction video.
+  Visitors: ['VisitorID', 'FullName', 'SignedInAt', 'Reason', 'Comment', 'AcceptedRisk', 'Tablet'],
   BlockVarieties: ['BlockVarietyID', 'Block', 'Variety', 'AreaHa', 'Active', 'Notes', 'UpdatedAt'],
   Samples: [
     'SampleID', 'SampleNumber', 'CollectionDate', 'Season', 'CollectorEmail',
@@ -90,7 +92,7 @@ const LEAF_COLOUR_STEPS = 7;
 // written to that sheet; everything else stays in this (Mite Monitoring)
 // sheet. Until then, everything is in this sheet.
 // ---------------------------------------------------------------------------
-const SETUP_TABLES = ['Users', 'Devices', 'BlockVarieties', 'HelpReference'];
+const SETUP_TABLES = ['Users', 'Devices', 'Visitors', 'BlockVarieties', 'HelpReference'];
 const SETUP_SHEET_PROP = 'SETUP_SHEET_ID';
 const PLANT_TABLES = ['PlantChecks'];
 const PLANT_SHEET_PROP = 'PLANT_SHEET_ID';
@@ -130,7 +132,7 @@ function ssFor_(table) {
 
 const KEYS = {
   Users: 'UserEmail', BlockVarieties: 'BlockVarietyID', Samples: 'SampleID',
-  LeafAnalysis: 'LeafAnalysisID', AuditLog: 'AuditID', HelpReference: 'HelpID', PlantChecks: 'CheckID', Devices: 'DeviceID'
+  LeafAnalysis: 'LeafAnalysisID', AuditLog: 'AuditID', HelpReference: 'HelpID', PlantChecks: 'CheckID', Devices: 'DeviceID', Visitors: 'VisitorID'
 };
 
 const DATE_COLUMNS = ['CollectionDate', 'InspectionDate'];

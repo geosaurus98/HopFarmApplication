@@ -162,7 +162,7 @@ function createGas({ tz = 'Pacific/Auckland', user = 'owner@farm.nz', fileOrder 
 
   // Tabs are looked up in whichever spreadsheet now holds them.
   const bookOf = (name) => {
-    const linked = ['Users', 'Devices', 'BlockVarieties', 'HelpReference'].includes(name) ? props.SETUP_SHEET_ID
+    const linked = ['Users', 'Devices', 'Visitors', 'BlockVarieties', 'HelpReference'].includes(name) ? props.SETUP_SHEET_ID
       : name === 'PlantChecks' || name === 'Export_PlantChecks' ? props.PLANT_SHEET_ID : null;
     return (linked && books[linked] && books[linked].sheets[name]) ? books[linked] : ss;
   };

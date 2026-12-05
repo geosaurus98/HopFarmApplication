@@ -432,3 +432,10 @@ table.timeline td:first-child, table.timeline th:first-child { text-align: left;
   .home-grid .tile.section-tile .tile-title { font-size: 1.15rem; }
   .home-grid .tile.section-tile .tile-sub { display: none; }
 }
+
+/* ---------- Visitor: video, sign-in ---------- */
+.step-count { margin: 0; font-weight: 700; color: var(--green); text-transform: uppercase; letter-spacing: .04em; font-size: .85rem; }
+.video-frame { position: relative; width: 100%; aspect-ratio: 16 / 9; background: #000; border-radius: 12px; overflow: hidden; margin: .75rem 0; }
+.video-frame iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.risk-row { align-items: flex-start; font-weight: 600; padding: .75rem; border: 2px solid var(--line); border-radius: 12px; background: #fff; }
+.risk-row .checkbox { margin-top: .2rem; }

@@ -116,6 +116,13 @@ User gets Health & Safety and Time Sheets. Paste the new `Setup.gs` and
 seeing Mite Monitoring, so tell them before the release. The new menus (Time
 Sheets, H&S, Visitor) are placeholders until their sections are built.
 
+## Server changes in 1.10.0
+
+1.10.0 adds the visitor sign-in. Paste the new `Setup.gs` and `Api.gs`, then
+publish a new version. A **Visitors** tab (name, time, reason, comment, accepted
+risk, tablet) is created in the Users & Setup sheet the first time a visitor
+signs in; run **Repair structure** if you want it straight away.
+
 ## Rules of thumb
 
 - Never test with the live app or the live sheets.

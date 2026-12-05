@@ -983,3 +983,26 @@ test('emailed exports from a TEST server go to the script owner only, until addr
   g.gs.setExportRecipients_('jason@nelsonlakeshops.com');
   assert.deepEqual(g.gs.exportRecipients_(), ['jason@nelsonlakeshops.com'], 'deliberately set addresses are used');
 });
+
+test('visitors sign in on a set-up tablet: name, reason, comment and accepted risk are recorded once', () => {
+  const g = createSeededGas({ split: true });
+  const device = (() => { const r = g.post({ action: 'registerDevice', ...ADMIN, deviceName: 'Gate tablet' }); return { id: r.device.id, token: r.device.token }; })();
+  const visit = { action: 'visitorSignIn', device, visitorId: 'visit-0001', fullName: '  Vera   Visitor ', reason: 'Meeting', comment: 'With Jason', acceptedRisk: true, signedInAt: '2026-12-01T21:15:00Z' };
+  const r = g.post(visit);
+  assert.equal(r.ok, true, r.error);
+  const rows = g.table('Visitors', g.setup);
+  assert.equal(rows.length, 1);
+  assert.deepEqual([rows[0].FullName, rows[0].Reason, rows[0].Comment, rows[0].AcceptedRisk, rows[0].Tablet], ['Vera Visitor', 'Meeting', 'With Jason', true, 'Gate tablet']);
+  assert.equal(new Date(rows[0].SignedInAt).toISOString(), '2026-12-01T21:15:00.000Z');
+  // The same visit sent again (a lost reply) isn't recorded twice.
+  assert.equal(g.post(visit).ok, true);
+  assert.equal(g.table('Visitors', g.setup).length, 1);
+  // Needs the details, the tick and a set-up tablet.
+  assert.match(g.post({ ...visit, visitorId: 'visit-0002', acceptedRisk: false }).error, /accept the risks/);
+  assert.match(g.post({ ...visit, visitorId: 'visit-0002', reason: '' }).error, /reason/);
+  assert.match(g.post({ ...visit, visitorId: 'visit-0002', fullName: 'V' }).error, /first and last name/);
+  assert.match(g.post({ ...visit, visitorId: 'x' }).error, /Invalid visitor id/);
+  assert.equal(g.post({ ...visit, visitorId: 'visit-0003', device: { ...device, token: 'wrong' } }).auth, true);
+  assert.equal(g.post({ ...visit, visitorId: 'visit-0003', device: undefined }).ok, false, 'no tablet key, no sign-in');
+  assert.equal(g.table('Visitors', g.setup).length, 1);
+});
