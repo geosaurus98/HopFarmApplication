@@ -14,7 +14,7 @@ buttons and "Videos" button on his H&S menu sketch.
   them on a phone means a PDF with pinch to zoom, or the text shown in the app.
 - All are **Version 1**, dated either 10/02/23 or 07/03/23.
 
-### Policies seen so far (11 of the 14)
+### Policies seen so far (13 of the 14)
 
 | Policy | Version date | Pages |
 |---|---|---|
@@ -29,9 +29,10 @@ buttons and "Videos" button on his H&S menu sketch.
 | Near-miss/Accident/Incident Reporting Policy | 08/02/23 | 2 |
 | Private Equipment and Vehicle Use Policy | 10/10/23 | 1 |
 | Farm Hunting and Trapping Policy | 24/06/26 | 1 |
+| PPE Policy | 10/02/23 | 3 |
+| Sickness Policy | 07/03/23 | 1 |
 
-The Food Safety Policy also names a **Sickness Policy** (not seen yet) and a
-*Food Safety Manual*. That makes **12 known**, so about **2 are still unnamed**.
+The Food Safety Policy also refers to a *Food Safety Manual*. That makes **13 seen**, so about **1 is still unnamed**.
 The newest policy (Hunting and Trapping) is dated 24/06/26, so versions and dates
 will change over time and the list needs to show them.
 
@@ -48,6 +49,20 @@ will change over time and the list needs to show them.
   allows only one group of hunters each side of the Matakitaki River at a time.
   **Private Equipment and Vehicle Use** needs written authorisation "kept on file".
   Both could become small request forms later. Not planned; to ask Jason.
+- **The PPE Policy has a table** of the minimum PPE for each position (Field
+  Assistant, Baler, Hydrolada Operator, Kiln Loader, Sweeper, Tractor Driver,
+  Hookers, Machine Operator) across six items: safety footwear, safety glasses or
+  goggles, hearing protection, sunscreen (min SPF30), hat, protective clothing or
+  overalls. Footwear, glasses and hearing protection apply to every position;
+  sunscreen only to the outdoor ones (Field Assistant, Hydrolada Operator, Tractor
+  Driver). I can read most of the ticks but not every one, so the table should be
+  copied from the Word file. It also says hi-vis must be worn in the hop gardens
+  during harvest and earplugs are not allowed in processing areas. An optional
+  **"what PPE do I need?"** screen, by position, could sit next to the policy.
+- **The Sickness Policy** says anyone with vomiting or diarrhoea in the last 48
+  hours must tell their supervisor before starting work, and that "a record of all
+  employee illnesses will be kept in the Sickness Record". A small **sickness
+  report** in the app could keep that record. To ask Jason.
 - **Drugs and Alcohol** says a person may be tested after an accident on site. The
   accident report could ask "post-incident test required?". To ask Jason.
 
@@ -88,7 +103,7 @@ roles. The policy text is shown as written.
 
 ## Questions
 
-1. **The last 2 policies and the Sickness Policy** (names, and the Word or PDF files for all of them). Which are S.O.P's rather than policies?
+1. **The last policy** (name) and the **Word or PDF files for all 14**. Which are S.O.P's rather than policies?
 2. **Offline:** do workers need to read policies with no signal?
 3. **Acknowledgement:** should the app record that a worker has **read** a policy
    (name and date), for example during induction? It's a common audit
@@ -100,3 +115,5 @@ roles. The policy text is shown as written.
 6. **Videos:** which SOP videos, and are they all YouTube or Vimeo?
 7. **First aiders list:** should the app show who the trained first aiders are, with training expiry dates?
 8. **Post-incident testing:** should the accident form ask whether a drug and alcohol test is required?
+9. **PPE by position:** should the app show the PPE table as a lookup by position?
+10. **Sickness Record:** is there a paper or Excel record now, and should the app keep it?
