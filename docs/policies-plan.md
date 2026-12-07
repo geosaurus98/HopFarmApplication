@@ -12,7 +12,33 @@ buttons and "Videos" button on his H&S menu sketch.
 - The file name carries the same: `NLHL - Blood and Bodily Fluids Policy_1.0.docx`.
 - They run from one page to several, with headings and bullet lists. Reading
   them on a phone means a PDF with pinch to zoom, or the text shown in the app.
-- Only these two have been named so far. The rest of the 14 are to come.
+- All are **Version 1**, dated either 10/02/23 or 07/03/23.
+
+### Policies seen so far (7 of the 14)
+
+| Policy | Version date | Pages |
+|---|---|---|
+| Blood and Bodily Fluids Policy | 10/02/23 | 1 |
+| Bullying and Harassment Policy | 07/03/23 | 4 |
+| Clothing Policy | 10/02/23 | 1 |
+| Drugs and Alcohol Policy | 07/03/23 | 1 |
+| First Aid Policy | 07/03/23 | 1 |
+| Food Safety Policy | 07/03/23 | 1 |
+| Glass Policy | 10/02/23 | 1 |
+
+The Food Safety Policy also names a **Sickness Policy** and a **Hygiene Policy**
+(and a *Food Safety Manual*). That makes **9 known**, so about **5 are still
+unnamed**.
+
+### Things the policies suggest
+
+- **Policies refer to each other** (Food Safety lists five others). Later, those
+  mentions could be links that open the other policy.
+- **First Aid** says a list of trained first aiders is posted in the lunchroom and
+  offices, and there must be at least 1 on site (3 at harvest). A "who are the
+  first aiders" screen could replace the paper list. Not planned yet; to ask Jason.
+- **Drugs and Alcohol** says a person may be tested after an accident on site. The
+  accident report could ask "post-incident test required?". To ask Jason.
 
 ## What the app needs to hold
 
@@ -51,8 +77,7 @@ roles. The policy text is shown as written.
 
 ## Questions
 
-1. **The other 12 policies:** names, and the Word or PDF files. Which are
-   S.O.P's rather than policies?
+1. **The other 5 policies** (and the Sickness and Hygiene policies, which I haven't seen): names, and the Word or PDF files. Which are S.O.P's rather than policies?
 2. **Offline:** do workers need to read policies with no signal?
 3. **Acknowledgement:** should the app record that a worker has **read** a policy
    (name and date), for example during induction? It's a common audit
@@ -62,3 +87,5 @@ roles. The policy text is shown as written.
 5. **Visitors:** should visitors see any policies, or only the induction video and
    the Hazard Register as now?
 6. **Videos:** which SOP videos, and are they all YouTube or Vimeo?
+7. **First aiders list:** should the app show who the trained first aiders are, with training expiry dates?
+8. **Post-incident testing:** should the accident form ask whether a drug and alcohol test is required?
