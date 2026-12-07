@@ -883,7 +883,10 @@ async function viewSampleList(tab) {
       .sort((a, b) => (cfg.asc ? 1 : -1) * (String(a.CollectionDate).localeCompare(String(b.CollectionDate)) || L.compareBags(a.SampleNumber, b.SampleNumber)));
     countEl.textContent = `${rows.length} sample${rows.length === 1 ? '' : 's'}`;
     const shown = rows.slice(0, limit);
-    const counts = await Promise.all(shown.map((s) => db.countBy('leaves', 'SampleID', s.SampleID)));
+    const leafRows = await Promise.all(shown.map((s) => db.getAll('leaves', 'SampleID', s.SampleID)));
+    const counts = leafRows.map((l) => l.length);
+    // Photos on the sample itself plus photos on its leaves.
+    const photoCounts = shown.map((s, i) => [s.SamplePhoto1, s.SamplePhoto2].filter(Boolean).length + leafRows[i].filter((l) => l.LeafPhoto).length);
     mount(listEl,
       ...shown.map((s, i) => h('a', { class: 'sample-card', href: `#/sample/${s.SampleID}` },
         h('div', { class: 'bag' }, h('span', { class: 'muted small' }, 'Bag'), h('strong', {}, String(s.SampleNumber))),
@@ -891,7 +894,8 @@ async function viewSampleList(tab) {
           h('div', { class: 'title' }, `${s.Block} - ${s.Variety}`),
           h('div', { class: 'muted small' }, `${fmtDate(s.CollectionDate)} · ${nameOf(s.CollectorEmail)}`)),
         h('div', { class: 'right' }, statusPill(s.Status),
-          h('div', { class: 'small' }, `${counts[i]} / ${s.TargetLeafCount} leaves`)))),
+          h('div', { class: 'small' }, `${counts[i]} / ${s.TargetLeafCount} leaves`),
+          photoCounts[i] ? h('div', { class: 'small muted photo-count' }, `📷 ${photoCounts[i]} photo${photoCounts[i] === 1 ? '' : 's'}`) : null))),
       rows.length > limit ? h('button', { class: 'btn secondary', type: 'button', onclick: () => { limit += 100; refresh(); } }, 'Show more') : null,
       rows.length ? null : h('p', { class: 'muted center' }, 'No samples match.'));
   }
