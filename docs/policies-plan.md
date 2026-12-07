@@ -173,3 +173,6 @@ Alcohol Policy" (singular) while the list calls it "Drugs and Alcohol" - to conf
 
 Five more added to `docs/data/policies/`: Glass, Hunting and Trapping, Hygiene, Near
 Miss / Accident / Incident Reporting, PPE (10 of 14 now). Still to come: four.
+
+The last four are in: Private Equipment and Vehicle Use, Sickness, Stress and Fatigue,
+Blood and Bodily Fluids. All 14 policy texts are now in `docs/data/policies/`.
