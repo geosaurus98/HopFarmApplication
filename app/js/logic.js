@@ -228,6 +228,14 @@ export function duplicateBags(sample, samples) {
     String(o.SampleNumber) === String(sample.SampleNumber) && (o.Season || seasonOf(o.CollectionDate)) === season);
 }
 
+/** The next bag number not yet used this season (the highest so far, plus one). */
+export function nextFreeBag(collectionDate, samples) {
+  const season = seasonOf(collectionDate);
+  const used = samples.filter((o) => o.Status !== STATUS.CANCELLED && (o.Season || seasonOf(o.CollectionDate)) === season)
+    .map((o) => Number(o.SampleNumber)).filter((n) => Number.isFinite(n));
+  return (used.length ? Math.max(...used) : 0) + 1;
+}
+
 /** Fields copied from the block when it is chosen; frozen afterwards (§5.3). */
 export function blockSnapshot(block) {
   return {

@@ -117,6 +117,10 @@ test('shared tablet: collect offline, analyse leaf by leaf, complete, admin repo
     await page.click('button:has-text("Record another sample")');
     await page.fill('#SampleNumber', '1042');
     await page.waitForSelector('text=has already been used this season');
+    // The same bag number is not allowed: saving is refused and the next free number is suggested.
+    await page.selectOption('#BlockVarietyID', 'K2-RIWAKA');
+    await page.click('#saveSample');
+    await page.waitForSelector('text=is already used this season. The next free number is 1044');
 
     // App restart while offline: app from the service worker, data from IndexedDB, still Cole.
     await page.reload();

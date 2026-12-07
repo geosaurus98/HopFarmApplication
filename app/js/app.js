@@ -604,13 +604,58 @@ function daysAgo(n) {
 // ---------------------------------------------------------------------------
 // Photos
 // ---------------------------------------------------------------------------
+const photoCache = new Map(); // photo link -> picture, kept while the app is open
+
+/** Full-screen view of a picture. Tap anywhere or press Close to leave it. */
+function openLightbox(src, caption) {
+  const dlg = h('dialog', { class: 'lightbox', id: 'photoLightbox', onclick: () => dlg.close(), onclose: () => dlg.remove() },
+    h('img', { src, alt: caption || 'Photo' }),
+    h('button', { class: 'btn primary', type: 'button', id: 'photoClose', onclick: () => dlg.close() }, 'Close'));
+  document.body.append(dlg);
+  dlg.showModal();
+}
+
+async function fetchPhoto(url) {
+  if (photoCache.has(url)) return photoCache.get(url);
+  const res = await api('getPhoto', { url });
+  photoCache.set(url, res.dataUrl);
+  return res.dataUrl;
+}
+
+/** A camera icon that opens the photo straight away (used in lists, where small pictures would be too many). */
+function photoIcon(ref) {
+  return h('button', { type: 'button', class: 'photo-icon', title: 'View photo', 'aria-label': 'View photo', onclick: async (e) => {
+    e.stopPropagation();
+    try {
+      if (ref.startsWith('local:')) { const p = await db.get('photos', ref.slice(6)); if (p) openLightbox(p.dataUrl, 'Photo'); else toast('Photo waiting to upload', 'bad'); return; }
+      openLightbox(await fetchPhoto(ref), 'Photo');
+    } catch (err) { toast(err instanceof OfflineError ? 'Connect to the internet to see this photo.' : (err.message || 'Could not load the photo.'), 'bad'); }
+  } }, '📷');
+}
+
+/** A small picture you can tap to see full size. Uploaded photos are fetched through the app, so no Google sign-in is needed. */
 async function photoView(ref) {
-  if (!ref) return null;
-  if (String(ref).startsWith('local:')) {
+  if (!ref) return h('span', { class: 'muted' }, '');
+  if (ref.startsWith('local:')) {
     const p = await db.get('photos', ref.slice(6));
-    return p ? h('img', { class: 'thumb', src: p.dataUrl, alt: 'Photo (waiting to upload)' }) : h('span', { class: 'muted' }, 'Photo waiting to upload');
+    if (!p) return h('span', { class: 'muted' }, 'Photo waiting to upload');
+    return h('button', { type: 'button', class: 'thumb-btn', title: 'Tap to enlarge', onclick: () => openLightbox(p.dataUrl, 'Photo (waiting to upload)') },
+      h('img', { class: 'thumb', src: p.dataUrl, alt: 'Photo (waiting to upload)' }));
   }
-  return h('a', { class: 'btn secondary small', href: ref, target: '_blank', rel: 'noopener' }, 'Open photo');
+  const btn = h('button', { type: 'button', class: 'thumb-btn thumb-loading', title: 'Tap to enlarge', 'aria-label': 'Open photo' }, h('span', { class: 'thumb' }, '📷'));
+  const show = async () => {
+    try {
+      const src = await fetchPhoto(ref);
+      btn.classList.remove('thumb-loading');
+      btn.replaceChildren(h('img', { class: 'thumb', src, alt: 'Photo' }));
+      btn.onclick = () => openLightbox(src, 'Photo');
+    } catch (e) {
+      btn.onclick = () => { toast(e instanceof OfflineError ? 'Connect to the internet to see this photo.' : (e.message || 'Could not load the photo.'), 'bad'); };
+    }
+  };
+  btn.onclick = show.bind(null);
+  if (navigator.onLine) show(); else btn.onclick = () => toast('Connect to the internet to see this photo.', 'bad');
+  return btn;
 }
 
 /** A photo picker. state.value is the stored ref; state.newPhoto is set when a new photo is taken. */
@@ -675,7 +720,7 @@ async function viewSampleForm(id) {
   const photo1 = { value: existing?.SamplePhoto1 || '' };
   const photo2 = { value: existing?.SamplePhoto2 || '' };
   const targetBox = h('div', { class: 'target-box', 'aria-live': 'polite' });
-  const dupBox = h('div', { class: 'warning', hidden: true });
+  const dupBox = h('div', { class: 'error-box', id: 'dupBox', role: 'alert', hidden: true });
   const form = h('form', { class: 'card', novalidate: true });
   clearErrorsOnEdit(form);
 
@@ -698,7 +743,7 @@ async function viewSampleForm(id) {
     const dups = L.duplicateBags({ SampleID: existing?.SampleID, SampleNumber: bag.value, CollectionDate: date.value }, samples);
     dupBox.hidden = !(bag.value && dups.length);
     dupBox.textContent = dups.length
-      ? `⚠ Bag ${bag.value} has already been used this season (${dups.map((d) => `${d.Block} - ${d.Variety}, ${fmtDate(d.CollectionDate)}`).join('; ')}). Check the label.`
+      ? `Bag ${bag.value} has already been used this season (${dups.map((d) => `${d.Block} - ${d.Variety}, ${fmtDate(d.CollectionDate)}`).join('; ')}). Each bag needs its own number. The next free number is ${L.nextFreeBag(date.value, samples)}.`
       : '';
   }
 
@@ -719,6 +764,12 @@ async function viewSampleForm(id) {
       AreaHaAtCollection: blockChanged ? b?.AreaHa : existing.AreaHaAtCollection,
     };
     const errors = L.validateSample(draft);
+    form.querySelectorAll('[data-error-for]').forEach((el) => { el.textContent = errors[el.dataset.errorFor] || ''; });
+    form.querySelectorAll('.field').forEach((f) => f.classList.toggle('has-error', !!f.querySelector('.error')?.textContent));
+    if (!errors.SampleNumber && (!existing || String(existing.SampleNumber) !== String(draft.SampleNumber))
+      && L.duplicateBags({ SampleID: existing?.SampleID, SampleNumber: draft.SampleNumber, CollectionDate: draft.CollectionDate }, samples).length) {
+      errors.SampleNumber = `Bag ${draft.SampleNumber} is already used this season. The next free number is ${L.nextFreeBag(draft.CollectionDate, samples)}.`;
+    }
     form.querySelectorAll('[data-error-for]').forEach((el) => { el.textContent = errors[el.dataset.errorFor] || ''; });
     form.querySelectorAll('.field').forEach((f) => f.classList.toggle('has-error', !!f.querySelector('.error')?.textContent));
     if (Object.keys(errors).length) { toast('Please fix the highlighted fields.', 'bad'); return; }
@@ -968,7 +1019,7 @@ async function viewSample(id) {
         },
         h('td', {}, String(l.LeafNumber), pendingIds.has(l.LeafAnalysisID) ? h('span', { class: 'dot-pending', title: 'Not yet uploaded' }) : null),
         COUNT_FIELDS.map((c) => h('td', { class: Number(l[c.key]) > 0 ? 'nonzero' : '' }, String(l[c.key]))),
-        h('td', { class: 'small' }, [l.OtherBeneficialDescription, l.LeafComment, l.LeafPhoto ? '📷' : ''].filter(Boolean).join(' · '))))))) : h('p', { class: 'muted' }, 'No leaves recorded yet.')));
+        h('td', { class: 'small' }, [l.OtherBeneficialDescription, l.LeafComment].filter(Boolean).join(' · '), l.LeafPhoto ? photoIcon(l.LeafPhoto) : null)))))) : h('p', { class: 'muted' }, 'No leaves recorded yet.')));
 }
 
 function stat(label, value, sub) {
