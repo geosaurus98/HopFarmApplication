@@ -117,14 +117,23 @@ measures** (procedures, signage, PPE), then likelihood, consequence and **risk
 rating with controls in place**, **last update** and **next review** (about a year
 later). Cells are coloured red, amber or green.
 
-What I can and can't read from the pictures:
-- The **rating is likelihood × consequence** (6, 8, 9, 10, 12, 15, 16, 20 and so on).
-- **Red** appears for the uncontrolled ratings of 10 and above; **amber** for 9 on
-  uncontrolled hazards; and the controlled ratings are green or amber.
-- I **can't tell the exact colour rule** from the screenshots: for example a controlled
-  "6" shows as green on some rows and amber on others, so it may be a likelihood and
-  consequence table rather than the product alone. I need the **original Excel file**
-  (the colour rules are stored in it) to copy the rule exactly.
+**The rating and colour rule (read from the larger picture, hazards 1 to 11):**
+
+- Rating = **likelihood × consequence**, each 1 to 5 (likelihood: Rarely, Unlikely,
+  Possible, Probable, Almost certain; consequence: Insignificant, Minor, Moderate,
+  Major, Catastrophic).
+- Colour is by the rating alone, and every example fits one rule:
+
+| Rating | Colour | Seen in the sample |
+|---|---|---|
+| 4 and below | **Green** | 4 (2 × 2) |
+| 6 to 9 | **Amber** | 6 (3 × 2, 2 × 3), 8 (2 × 4), 9 (3 × 3) |
+| 10 and above | **Red** | 10 (5 × 2), 12, 15, 16 |
+
+- **One gap:** no rating of 5 appears in the sample (it can only come from 1 × 5 or
+  5 × 1). I'd treat 5 as amber (green stops at 4) unless Jason says otherwise.
+- The first rule from the earlier small picture, that a "6" was sometimes green, was
+  a misreading.
 
 How the app would use it:
 - **Import** the existing hazards once, so the register starts full.
@@ -138,8 +147,9 @@ How the app would use it:
 
 ## 9. Questions still open
 
-1. **The original risk register Excel file**, for the exact red, amber and green rule
-   and the full hazard list to import.
+1. **The rest of the risk register** (hazards 12 to 36 at this larger size, or the
+   original Excel file) to import the full list. Hazards 1 to 11 are readable now.
+   Is a rating of **5** amber (my suggestion) or green?
 2. The **14 policy names and files**, and which are S.O.P's.
 3. **Body diagram and contact numbers** on the accident form: both wanted on the
    tablet?
