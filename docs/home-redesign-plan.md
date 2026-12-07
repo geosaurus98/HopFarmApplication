@@ -137,8 +137,10 @@ How each would work:
 | Policies, S.O.P's | A list of PDFs, one tab in the sheet (title, group, link). Open in the app. Reading offline needs the PDFs kept on the tablet. Hosting them on Google Drive costs no Netlify deploys. |
 | Videos | List of YouTube or Vimeo links, same tab idea. |
 
-Questions: Which documents are policies and which are S.O.P's? Can I have each
-form as a file? Who approves a new hazard? Are PDFs kept on Drive (easy to
+The four paper forms have now arrived; their questions are written up in
+[hs-forms-spec.md](hs-forms-spec.md).
+
+Questions: Which documents are policies and which are S.O.P's? Who approves a new hazard? Are PDFs kept on Drive (easy to
 replace) or inside the app (work offline, but each change is a deploy)?
 
 ## 4d. From Jason's workbook (*Apps.xlsx*, Dec 2026)
