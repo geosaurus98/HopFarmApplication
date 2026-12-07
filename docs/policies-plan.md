@@ -170,3 +170,6 @@ Aid, Food Safety (all version 1.0). The other nine are still to come. Plan: the 
 shows each policy as text from a sheet tab (Policies: title, version, date, body), so
 no PDF handling is needed. Note the Drugs and Alcohol file's heading reads "Drug and
 Alcohol Policy" (singular) while the list calls it "Drugs and Alcohol" - to confirm.
+
+Five more added to `docs/data/policies/`: Glass, Hunting and Trapping, Hygiene, Near
+Miss / Accident / Incident Reporting, PPE (10 of 14 now). Still to come: four.
