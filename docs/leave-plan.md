@@ -50,14 +50,34 @@ Built on TEST first; released together with Time Sheets in one deploy.
   so a submitted leave request emails that address, as well as showing as Pending
   in the app.
 
-## Questions
+## Answers received (Dec 2026)
 
-1. Who approves (one person or several; does the owner)?
-2. Offer all six leave types (so approved leave can feed the timesheet)?
-3. Half days or hours, or whole days only?
-4. Approver types accrued days each time, or the app keeps a running balance?
-5. Load the 2026–27 public holidays, and is the Nelson Anniversary right for everyone?
-6. New requests go to admin@nelsonlakeshops.nz (from the workbook): is that right, and do we email the person when it's decided?
-7. Can an employee withdraw an approved request, or only an approver?
-8. Can people apply after the fact (e.g. sick days already taken)?
-9. How long do old requests stay visible?
+| Question | Answer |
+|---|---|
+| Who approves | **The owner.** |
+| Half days | **Yes**, half days are allowed. |
+| Accrued balance | **Not decided yet.** Leave the accrued/remaining boxes out for now. |
+| 2026–27 public holidays | **Yes**, load them. |
+| Withdraw an approved request | **Yes**, the employee can do it themselves. |
+| Apply after the fact (e.g. sick days) | **Yes.** |
+| Emails | New requests go to admin@nelsonlakeshops.nz. |
+
+What that changes:
+- **Approval** goes to the Owner level only, so no separate "can approve" column is needed.
+- **Half days** mean the first and last day can each be a half day, and the
+  working-day count moves in steps of 0.5.
+- **Withdrawing** an approved request is by the employee, and the owner is told.
+- **After-the-fact leave** is allowed, so past dates can be chosen; sick leave
+  taken already is marked as such.
+- The approval screen has no accrued or remaining days until that's decided.
+  It can be added later without changing the rest.
+
+## Questions still open
+
+1. Does the person get an email when it's decided (where they have an address)?
+2. Does the owner get an email when someone **withdraws** an approved request?
+3. Should past-dated requests (sick days already taken) need approval, or are
+   they just recorded?
+4. How long do old requests stay visible: always, or by year?
+5. The first and last day of leave: is it **a half day at the start or end only**,
+   or also a half day in the middle?

@@ -72,13 +72,34 @@ show it on the Hazard Register.
 - When submitted, each report is **emailed straight away as a CSV** to admin@nelsonlakeshops.nz (the address from Jason's workbook). The paper forms also say "give to Admin/Jason/Ewan (and Richard) for recording", so more people may need the email.
 - All reports are kept in tabs of the Users & Setup sheet or a new H&S sheet, so they can be listed and exported.
 
-## 6. Questions this raises
+## 6. Answers received (Dec 2026)
 
-1. Is the near-miss button the **short card** and the accident button the **long two-page report**? (The long form is itself titled "Near-miss/Accident/Incident", so a near miss that turns out serious could be upgraded to it.)
-2. Who gets the emails: just admin@nelsonlakeshops.nz, or also Jason, Ewan and Richard (named on the paper forms)?
-3. Who fills in page 2 of an accident, and who may sign it off: any Admin or Owner, or named people?
-4. For the hazard rating: what combinations count as red, amber and green? (The risk pages hold this; I need them at a readable size.)
-5. Can the near-miss and observation forms be sent **anonymously**?
-6. Report numbers: one running count per form type, or restart each year?
-7. Contact numbers and the body diagram: both wanted on the tablet?
-8. Should a new hazard go on the register straight away, or only after an Admin signs it off?
+| Question | Answer |
+|---|---|
+| New hazard goes to the register | It goes **straight to Admin, Jason and Richard**; **one of them approves** it onto the register. |
+| Photos on accident and hazard reports | **Yes.** |
+| Who gets the accident report | **admin@nelsonlakeshops.nz**, with a **notice to Jason and Richard**. |
+| Confirmation to the person who reported | **Skip for now**, but build it as a **setting** the owner can switch on. |
+
+What that changes:
+- A hazard has a status: **Waiting for approval → On the register** (or declined).
+  The Hazard Register shows only approved hazards. The three approvers get the
+  email and any one can approve.
+- Photos use the same camera and upload code as mite samples and plant checks.
+- The people who are emailed are **settings** (the main address, Jason, Richard,
+  and the "email the reporter" switch), not fixed in the code.
+
+## 7. Questions still open
+
+1. Is the near-miss button the **short card** and the accident button the **long
+   two-page report**?
+2. Who fills in page 2 of an accident and signs it off: any Admin or Owner, or
+   named people (Jason, Richard, the general manager)?
+3. Hazard rating: which likelihood and consequence combinations are red, amber
+   and green? (I need the risk pages at a readable size.)
+4. Can near-miss and observation reports be sent **anonymously**?
+5. Report numbers: one running count per form type, or restart each year?
+6. Contact numbers and the body diagram: both wanted on the tablet?
+7. Observation forms say "give to Admin/Jason/Richard/Ewan": who is emailed for
+   a safety observation or a near miss (as opposed to an accident)?
+8. The 14 policy names and files, and which are S.O.P's (still outstanding).

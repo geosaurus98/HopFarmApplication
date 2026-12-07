@@ -6,6 +6,12 @@ when each step passes.
 
 ## 1. Decisions so far
 
+*Later answers (Dec 2026): leave goes to the Owner for approval; timesheet
+approval stays out of the app (done in Excel); the export and H&S addresses are
+`.nz`; the visitor wording and reasons are fine for now; existing Trainees are
+fine to lose Mite Monitoring.*
+
+
 | Question | Answer |
 |---|---|
 | Trainee access | **Health & Safety Reporting only** (no Mite Monitoring). |
@@ -168,6 +174,32 @@ replace) or inside the app (work offline, but each change is a deploy)?
   - "Over Allocated X hrs" when they add up to more. X is rounded to a quarter hour.
 - A day with a leave type and no times counts as leave (e.g. Annual Leave).
 - Leave types: Annual, Alternative, Sick, Stat Holiday, Leave Without Pay, Other.
+
+## 4e. Settings the owner can change (not fixed in the code)
+
+A **Settings** tab, edited by the Owner (in the sheet first, in the app later).
+
+| Setting | Used for |
+|---|---|
+| Export email addresses | Weekly exports (menu item already built; defaults to be changed to `.nz`) |
+| H&S report addresses | admin@nelsonlakeshops.nz, with Jason and Richard as notice |
+| Email the person who reported | Off for now |
+| Hazard approvers | Admin, Jason and Richard (any one approves) |
+| Timesheet lists | Tasks, blocks and places, leave types |
+| Fortnight start date, edit cut-off | Time Sheets |
+| Public holidays | Leave and Time Sheets |
+
+## 4f. Revised order of work
+
+1. **Done (1.9.0, 1.10.0):** home screens, levels, visitor flow.
+2. **Small fix:** change the default export addresses from `.com` to `.nz`
+   (growing@ and jason@; the menu item can already change them).
+3. **Settings tab** (the table above).
+4. **H&S:** the four forms, photos, emails, the hazard approval, the register
+   ([hs-forms-spec.md](hs-forms-spec.md)).
+5. **Time Sheets** ([timesheet-plan.md](timesheet-plan.md)), then **Leave**
+   ([leave-plan.md](leave-plan.md)); both sit under the Time Sheets menu.
+6. **Release** to the live app in one go (one Netlify deploy).
 
 ## 5. Still needed
 
