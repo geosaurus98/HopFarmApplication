@@ -1028,3 +1028,59 @@ test('Settings tab: seeded with defaults, owner edits are used, blank falls back
   sh.data[ex][1] = 'pay@nelsonlakeshops.nz, nope';
   assert.deepEqual(g.gs.exportRecipients_(), ['pay@nelsonlakeshops.nz']);
 });
+
+test('H&S reports: near-miss, observation and hazard are validated, numbered per type, emailed, and kept once', () => {
+  const g = createSeededGas({ split: true });
+  const device = (() => { const r = g.post({ action: 'registerDevice', ...ADMIN, deviceName: 'Shed tablet' }); return { id: r.device.id, token: r.device.token }; })();
+  const send = (report, auth = ADMIN) => g.post({ action: 'hsReport', ...auth, report });
+  const nm = { type: 'near-miss', reportId: 'nm-report-1', eventDate: new Date(Date.now() - 3600000).toISOString(), location: 'Kiln', immediateAction: 'Use caution and report', kinds: ['Unsafe act'], what: 'Ladder slipped', prevented: 'Tied it off' };
+
+  let r = send(nm);
+  assert.equal(r.ok, true, r.error);
+  assert.equal(r.number, 'NM-0001');
+  assert.equal(r.emailed, true);
+  assert.equal(g.mail.sent.length, 1);
+  assert.deepEqual(g.mail.sent[0].to.split(',').sort(), ['admin@nelsonlakeshops.nz', 'jason@nelsonlakeshops.nz']);
+  assert.match(g.mail.sent[0].body, /Ladder slipped/);
+  // Sending it again (a retry) changes nothing.
+  assert.equal(send(nm).duplicate, true);
+  assert.equal(g.table('HsReports').length, 1);
+  // Numbers run on, per type.
+  assert.equal(send({ ...nm, reportId: 'nm-report-2' }).number, 'NM-0002');
+
+  // Required answers.
+  assert.match(send({ ...nm, reportId: 'nm-report-3', kinds: [] }).error, /Tick what kind/);
+  assert.match(send({ ...nm, reportId: 'nm-report-4', location: ' ' }).error, /where it happened/);
+  assert.match(send({ ...nm, reportId: 'nm-report-5', type: 'nope' }).error, /Unknown report type/);
+
+  // Anonymous only when the setting allows it, and then no name is stored.
+  assert.match(send({ ...nm, reportId: 'nm-report-6', anonymous: true }).error, /no name are not allowed/);
+  const row = g.setup.sheets.Settings.data.findIndex((x) => x[0] === 'AllowAnonymousReports');
+  g.setup.sheets.Settings.data[row][1] = 'TRUE';
+  assert.equal(send({ ...nm, reportId: 'nm-report-6', anonymous: true }).ok, true);
+  assert.equal(g.table('HsReports').find((x) => x.ReportID === 'nm-report-6').ReportedBy, 'Anonymous');
+
+  // Observation.
+  r = send({ type: 'observation', reportId: 'obs-report-1', eventDate: new Date().toISOString(), location: 'Yard', who: 'Sam wore a hat', reasons: ['Good use of PPE'], toldPerson: true });
+  assert.equal(r.number, 'SO-0001');
+  assert.match(send({ type: 'observation', reportId: 'obs-report-2', location: 'Yard', who: 'x', reasons: [] }).error, /positive for safety/);
+
+  // Hazard: rated, waits for approval, never anonymous.
+  const hz = { type: 'hazard', reportId: 'haz-report-1', eventDate: new Date().toISOString(), location: 'Shed', description: 'Loose cable', whatCouldGoWrong: 'Trip', likelihood: 'Probable', consequence: 'Moderate', controls: 'Tape it down' };
+  r = send(hz);
+  assert.equal(r.number, 'HZ-0001');
+  const saved = g.table('HsReports').find((x) => x.ReportID === 'haz-report-1');
+  assert.equal(saved.Status, 'Waiting for approval');
+  const d = JSON.parse(saved.Details);
+  assert.equal(d.rating, 12);
+  assert.equal(d.colour, 'Red');
+  assert.match(send({ ...hz, reportId: 'haz-report-2', anonymous: true }).error, /no name are not allowed/);
+  assert.match(send({ ...hz, reportId: 'haz-report-3', likelihood: 'Soon' }).error, /how likely/);
+  assert.equal(g.gs.riskColour_(5), 'Amber');
+  assert.equal(g.gs.riskColour_(4), 'Green');
+
+  // Needs a signed-in person (a tablet alone is not enough).
+  assert.equal(g.post({ action: 'hsReport', device, report: hz }).ok, false);
+  // The setting is readable by the app.
+  assert.equal(g.post({ action: 'hsConfig', ...ADMIN }).allowAnonymous, true);
+});

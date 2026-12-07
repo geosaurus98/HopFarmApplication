@@ -55,6 +55,8 @@ function doPost(e) {
       case 'emailExport': return json_(Object.assign({ ok: true }, emailExport_(user, body)));
       case 'dataQuality': return json_({ ok: true, issues: requireAdmin_(user) && dataQualityIssues_() });
       case 'attention': return json_({ ok: true, issues: requireAdmin_(user) && dataQualityList_(), backup: backupStatus_() });
+      case 'hsConfig': return json_({ ok: true, allowAnonymous: settingBool_('AllowAnonymousReports') });
+      case 'hsReport': return json_(Object.assign({ ok: true }, hsReport_(user, body.report || {})));
       case 'listUsers': return json_({ ok: true, users: requireOwner_(user) && readTable_('Users').map(adminUser_) });
       case 'saveUser': return json_(Object.assign({ ok: true }, saveUser_(user, body.user || {}, !!body.isNew)));
       default: throw new Error('Unknown action');
@@ -180,6 +182,112 @@ function visitorSignIn_(who, body) {
     lock.releaseLock();
   }
   return { recorded: true };
+}
+
+// ---------------------------------------------------------------------------
+// Health & Safety reports. Anyone signed in (any level) can report; the report is saved,
+// numbered per form type (numbers run on), and emailed straight away.
+// ---------------------------------------------------------------------------
+const HS_TYPES = {
+  'near-miss': { label: 'Near-miss report', prefix: 'NM', status: 'Reported', anonymousOk: true },
+  'observation': { label: 'Safety observation', prefix: 'SO', status: 'Reported', anonymousOk: true },
+  'hazard': { label: 'New hazard report', prefix: 'HZ', status: 'Waiting for approval', anonymousOk: false }
+};
+const HS_LIKELIHOOD = ['Rarely', 'Unlikely', 'Possible', 'Probable', 'Almost certain'];
+const HS_CONSEQUENCE = ['Insignificant', 'Minor', 'Moderate', 'Major', 'Catastrophic'];
+
+/** Risk rating from likelihood x consequence (1-5 each): green up to 4, amber 5-9, red 10 and over. */
+function riskColour_(rating) {
+  return rating >= 10 ? 'Red' : rating >= 5 ? 'Amber' : 'Green';
+}
+
+function hsText_(v, max, label, required) {
+  const t = String(v === undefined || v === null ? '' : v).trim().slice(0, max);
+  if (required && !t) throw new Error(label);
+  return t;
+}
+
+function hsPick_(v, list, label) {
+  const i = list.indexOf(String(v));
+  if (i === -1) throw new Error(label);
+  return i + 1;
+}
+
+function hsReport_(user, r) {
+  const type = HS_TYPES[r.type];
+  if (!type) throw new Error('Unknown report type.');
+  const id = String(r.reportId || '');
+  if (!/^[A-Za-z0-9_-]{6,64}$/.test(id)) throw new Error('Invalid report id');
+  const anonymous = !!r.anonymous;
+  if (anonymous && !(type.anonymousOk && settingBool_('AllowAnonymousReports'))) {
+    throw new Error('Reports with no name are not allowed. Please put your name on this report.');
+  }
+  let when = new Date(r.eventDate);
+  const now = new Date();
+  if (isNaN(when.getTime()) || when.getTime() > now.getTime() + 86400000) when = now;
+  const location = hsText_(r.location, 200, 'Say where it happened.', true);
+  const d = {};
+  let summary;
+  if (r.type === 'near-miss') {
+    d.action = hsText_(r.immediateAction, 100, 'Choose what to do now.', true);
+    d.kinds = (Array.isArray(r.kinds) ? r.kinds : []).map(k => String(k).slice(0, 60)).slice(0, 10);
+    if (!d.kinds.length) throw new Error('Tick what kind of near-miss it was.');
+    d.what = hsText_(r.what, 2000, 'Say what happened, or could have happened.', true);
+    d.prevented = hsText_(r.prevented, 2000, '', false);
+    summary = d.what;
+  } else if (r.type === 'observation') {
+    d.who = hsText_(r.who, 2000, 'Say who you saw and what they were doing.', true);
+    d.reasons = (Array.isArray(r.reasons) ? r.reasons : []).map(k => String(k).slice(0, 80)).slice(0, 10);
+    if (!d.reasons.length) throw new Error('Tick how this is positive for safety.');
+    d.toldPerson = r.toldPerson === true ? 'Yes' : 'No';
+    summary = d.who;
+  } else {
+    d.description = hsText_(r.description, 2000, 'Describe the hazard.', true);
+    d.whatCouldGoWrong = hsText_(r.whatCouldGoWrong, 2000, 'Say what could go wrong.', true);
+    d.likelihood = hsPick_(r.likelihood, HS_LIKELIHOOD, 'Choose how likely it is.');
+    d.consequence = hsPick_(r.consequence, HS_CONSEQUENCE, 'Choose how bad it could be.');
+    d.rating = d.likelihood * d.consequence;
+    d.colour = riskColour_(d.rating);
+    d.controls = hsText_(r.controls, 2000, '', false);
+    summary = d.description;
+  }
+  const reporter = anonymous ? 'Anonymous' : displayName_(user);
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  let number, saved;
+  try {
+    ensureSheet_(ssFor_('HsReports'), 'HsReports', SCHEMA.HsReports);
+    const all = readTable_('HsReports');
+    const same = all.filter(x => x.ReportID === id)[0];
+    if (same) return { recorded: true, duplicate: true, number: same.ReportNumber };
+    number = all.filter(x => x.ReportType === r.type).reduce((m, x) => Math.max(m, Number(String(x.ReportNumber).replace(/\D/g, '')) || 0), 0) + 1;
+    saved = { ReportID: id, ReportType: r.type, ReportNumber: type.prefix + '-' + ('000' + number).slice(-4), Status: type.status,
+      ReportedAt: now, EventDate: when, Location: location, ReportedBy: reporter, Summary: summary.slice(0, 300), Details: JSON.stringify(d) };
+    appendRows_('HsReports', [saved], ssFor_('HsReports'));
+  } finally {
+    lock.releaseLock();
+  }
+  const emailed = hsEmail_(type, saved, d, user);
+  return { recorded: true, number: saved.ReportNumber, emailed: emailed };
+}
+
+/** Emails the report to the H&S addresses in Settings. A mail problem never loses the report. */
+function hsEmail_(type, rec, d, user) {
+  try {
+    const to = parseEmailList_(setting_('HsReportEmails') + ',' + setting_('HsNoticeEmails')).filter(x => EXPORT_EMAIL_RE.test(x));
+    if (settingBool_('EmailReporter') && rec.ReportedBy !== 'Anonymous' && EXPORT_EMAIL_RE.test(String(user.UserEmail))) to.push(String(user.UserEmail).toLowerCase());
+    if (!to.length) return false;
+    const lines = [type.label + ' ' + rec.ReportNumber, '',
+      'Status: ' + rec.Status, 'Reported by: ' + rec.ReportedBy,
+      'Date of event: ' + Utilities.formatDate(new Date(rec.EventDate), tz_(), 'yyyy-MM-dd HH:mm:ss'),
+      'Location: ' + rec.Location, ''];
+    Object.keys(d).forEach(k => lines.push(k + ': ' + (Array.isArray(d[k]) ? d[k].join(', ') : d[k])));
+    MailApp.sendEmail({ to: [...new Set(to)].join(','), subject: (environment_() === 'TEST' ? '[TEST] ' : '') + type.label + ' ' + rec.ReportNumber,
+      body: lines.join('\n'), name: 'Nelson Lakes Hops app' });
+    return true;
+  } catch (e) {
+    return false;
+  }
 }
 
 function slug_(text) {

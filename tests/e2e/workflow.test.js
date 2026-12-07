@@ -389,7 +389,29 @@ test('shared tablet: collect offline, analyse leaf by leaf, complete, admin repo
       ['Near-miss Form', 'Accident Form', 'Safety Observation Form', 'New Hazard Form', 'Hazard Register', 'Policies', "S.O.P's", 'Videos']);
     await shot('01c-hs-menu');
     await page.click('text=Near-miss Form');
-    await page.waitForSelector('#comingSoon');
+    await page.waitForSelector('#hsForm');
+    await shot('01c2-near-miss-form');
+    // Required answers are checked before it is saved.
+    await page.click('#hsSend');
+    assert.match(await page.textContent('form p.error[role=alert]'), /Say where it happened/);
+    await page.fill('#hsWhere', 'Kiln');
+    await page.check('input[name=immediateAction][value="Use caution and report"]');
+    await page.check('input[name=kinds][value="Unsafe act"]');
+    await page.fill('#hsWhat', 'Ladder slipped on the wet floor');
+    await page.click('#hsSend');
+    await page.waitForSelector('#hsMenu');
+    await page.waitForFunction(() => true);
+    for (let i = 0; i < 20 && !g.table('HsReports').length; i++) await page.waitForTimeout(250);
+    const hsRows = g.table('HsReports');
+    assert.equal(hsRows.length, 1);
+    assert.equal(hsRows[0].ReportNumber, 'NM-0001');
+    assert.equal(hsRows[0].ReportedBy, 'Kiri Tane');
+    await page.click('text=New Hazard Form');
+    await page.waitForSelector('#hsForm');
+    await page.check('input[name=likelihood][value="Probable"]');
+    await page.check('input[name=consequence][value="Moderate"]');
+    assert.match(await page.textContent('#hsRating'), /Risk rating 12: Red/);
+    await shot('01c3-hazard-form');
     await page.click('#backBtn');
     await page.waitForSelector('#hsMenu');
     // A Trainee can't open other sections by address.

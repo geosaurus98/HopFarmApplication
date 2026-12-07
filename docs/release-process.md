@@ -137,3 +137,12 @@ Adds a **Settings** tab (Users & Setup book) and changes the default export addr
 to `.nz`. Paste the new `Setup.gs` (Api.gs is unchanged), publish a new version, then
 run **Hop Farm → Repair structure** once so the Settings tab and its rows appear.
 Edit the Value column there; a blank Value means "use the default".
+
+## Server changes in 1.12.0
+
+Adds the near-miss, safety observation and new hazard forms. Paste the new `Setup.gs`
+**and** `Api.gs`, publish a new version, then run **Hop Farm → Repair structure** so the
+`HsReports` tab appears (Users & Setup book). Reports are emailed straight away to the
+`HsReportEmails` and `HsNoticeEmails` settings (add Richard's address to
+`HsNoticeEmails`); the first email may ask for Google's one-time permission, so run
+**Send me a test email** first.

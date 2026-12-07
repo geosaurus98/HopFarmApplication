@@ -5,6 +5,7 @@ import * as db from './db.js';
 import * as L from './logic.js';
 import { api, OfflineError } from './sync.js';
 import { h, mount, toast, field } from './ui.js';
+import { viewHsForm, FORM_OF_PATH, flushHsReports } from './hs.js';
 
 let ctx; // shared helpers from app.js: { main, go, session }
 export function initMenus(context) { ctx = context; }
@@ -61,6 +62,7 @@ function comingSoon(title, note) {
 
 function viewHs() {
   if (guard('Health & Safety')) return;
+  flushHsReports().catch(() => {});
   mount(ctx.main(),
     h('h1', {}, 'Health & Safety Reporting'),
     h('div', { class: 'tiles two big-tiles', id: 'hsMenu' }, HS_ITEMS.map(([path, label]) => bigTile(`#/hs/${path}`, label, 'hs'))));
@@ -70,6 +72,7 @@ function viewHsPage(path) {
   if (guard('Health & Safety')) return;
   const item = HS_ITEMS.find(([p]) => p === path);
   if (!item) return ctx.go('#/hs');
+  if (FORM_OF_PATH[path]) return viewHsForm(path);
   comingSoon(item[1]);
 }
 

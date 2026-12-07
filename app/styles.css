@@ -439,3 +439,11 @@ table.timeline td:first-child, table.timeline th:first-child { text-align: left;
 .video-frame iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
 .risk-row { align-items: flex-start; font-weight: 600; padding: .75rem; border: 2px solid var(--line); border-radius: 12px; background: #fff; }
 .risk-row .checkbox { margin-top: .2rem; }
+
+/* Health & Safety report forms */
+.choice-list .check-row { margin: .1rem 0; }
+.rating-badge { font-weight: 700; padding: .5rem .75rem; border-radius: 8px; display: none; }
+.rating-badge.green, .rating-badge.amber, .rating-badge.red { display: block; }
+.rating-badge.green { background: #cfeccf; color: #14501a; }
+.rating-badge.amber { background: #ffe2a8; color: #6b4300; }
+.rating-badge.red { background: #f7b7b7; color: #7a0c0c; }

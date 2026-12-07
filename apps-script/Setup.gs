@@ -22,6 +22,8 @@ const SCHEMA = {
   Visitors: ['VisitorID', 'FullName', 'SignedInAt', 'Reason', 'Comment', 'AcceptedRisk', 'Tablet'],
   // Things the owner can change without a release (blank Value = the default in the Description).
   Settings: ['Key', 'Value', 'Description'],
+  // Health & Safety reports (near-miss, observation, hazard, accident). Details is the form's answers as JSON.
+  HsReports: ['ReportID', 'ReportType', 'ReportNumber', 'Status', 'ReportedAt', 'EventDate', 'Location', 'ReportedBy', 'Summary', 'Details'],
   BlockVarieties: ['BlockVarietyID', 'Block', 'Variety', 'AreaHa', 'Active', 'Notes', 'UpdatedAt'],
   Samples: [
     'SampleID', 'SampleNumber', 'CollectionDate', 'Season', 'CollectorEmail',
@@ -94,7 +96,7 @@ const LEAF_COLOUR_STEPS = 7;
 // written to that sheet; everything else stays in this (Mite Monitoring)
 // sheet. Until then, everything is in this sheet.
 // ---------------------------------------------------------------------------
-const SETUP_TABLES = ['Users', 'Devices', 'Visitors', 'Settings', 'BlockVarieties', 'HelpReference'];
+const SETUP_TABLES = ['Users', 'Devices', 'Visitors', 'Settings', 'HsReports', 'BlockVarieties', 'HelpReference'];
 const SETUP_SHEET_PROP = 'SETUP_SHEET_ID';
 const PLANT_TABLES = ['PlantChecks'];
 const PLANT_SHEET_PROP = 'PLANT_SHEET_ID';
@@ -134,7 +136,7 @@ function ssFor_(table) {
 
 const KEYS = {
   Users: 'UserEmail', BlockVarieties: 'BlockVarietyID', Samples: 'SampleID',
-  LeafAnalysis: 'LeafAnalysisID', AuditLog: 'AuditID', HelpReference: 'HelpID', PlantChecks: 'CheckID', Devices: 'DeviceID', Visitors: 'VisitorID', Settings: 'Key'
+  LeafAnalysis: 'LeafAnalysisID', AuditLog: 'AuditID', HelpReference: 'HelpID', PlantChecks: 'CheckID', Devices: 'DeviceID', Visitors: 'VisitorID', Settings: 'Key', HsReports: 'ReportID'
 };
 
 const DATE_COLUMNS = ['CollectionDate', 'InspectionDate'];
