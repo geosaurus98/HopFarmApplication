@@ -43,6 +43,13 @@ an owner-edited list by year (includes the Nelson Anniversary).
 
 Built on TEST first; released together with Time Sheets in one deploy.
 
+## From Jason's workbook
+
+- The Timesheet menu has **Daily Timesheet** and **Leave Application** side by side.
+- Results are to be **emailed as a CSV to admin@nelsonlakeshops.nz when submitted**,
+  so a submitted leave request emails that address, as well as showing as Pending
+  in the app.
+
 ## Questions
 
 1. Who approves (one person or several; does the owner)?
@@ -50,7 +57,7 @@ Built on TEST first; released together with Time Sheets in one deploy.
 3. Half days or hours, or whole days only?
 4. Approver types accrued days each time, or the app keeps a running balance?
 5. Load the 2026–27 public holidays, and is the Nelson Anniversary right for everyone?
-6. Which address gets "new request" emails; email the person when decided?
+6. New requests go to admin@nelsonlakeshops.nz (from the workbook): is that right, and do we email the person when it's decided?
 7. Can an employee withdraw an approved request, or only an approver?
 8. Can people apply after the fact (e.g. sick days already taken)?
 9. How long do old requests stay visible?

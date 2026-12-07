@@ -97,7 +97,7 @@ Open questions are in section 5.
 - Fortnight starts on **Monday**; the date is set after testing.
 - Payroll export: a basic table is enough for now. Editing data in Google Sheets
   or connecting to Excel comes later.
-- H&S emails go to Admin@nelsonlakeshops (domain to confirm: `.com` or `.nz`).
+- H&S emails go to Admin@nelsonlakeshops. The workbook gives the address as **admin@nelsonlakeshops.nz**.
 - Visitor log: **name, date/time, reason, optional comment**.
 - Induction video: https://youtu.be/0Gqb6gp6BmI
 - Still to come from Jason: H&S form fields and the PDF locations.
@@ -140,6 +140,32 @@ How each would work:
 Questions: Which documents are policies and which are S.O.P's? Can I have each
 form as a file? Who approves a new hazard? Are PDFs kept on Drive (easy to
 replace) or inside the app (work offline, but each change is a deploy)?
+
+## 4d. From Jason's workbook (*Apps.xlsx*, Dec 2026)
+
+**Menus**
+- Timesheet menu has two buttons: **Daily Timesheet** and **Leave Application**.
+- H&S menu: the four forms, Hazard Register, **14 Policies buttons** (names still
+  to come), and Videos ("links here to various SOP videos").
+- Visitor menu: Induction Video and Hazard Register (same register as in H&S).
+- **"Results to be emailed to admin@nelsonlakeshops.nz as a csv when submitted."**
+  This is the address (`.nz`). It's written beside the Timesheet menu, so I take it
+  to mean timesheets and leave applications at least; to confirm whether it also
+  covers the H&S forms.
+
+**Timesheet rules, as in his spreadsheet**
+- Fortnight starts **Monday 7 Dec 2026** and runs 14 days, with a total at the foot.
+- Start and finish times are picked from **15-minute steps**; breaks from 15-minute
+  steps up to 6 h 45; each task's time from 15-minute steps up to 12 h.
+- **Worked hours** = finish − start − break (blank when there's no finish time).
+- Up to three task lines per day, each: task, block (from the same list, which
+  includes places such as Smoko Room), time.
+- **Checks shown in the ERRORS column:**
+  - "Break Time?" when worked hours are over 6 and no break was entered;
+  - "Allocation Short X hrs" when the task times add up to less than worked hours;
+  - "Over Allocated X hrs" when they add up to more. X is rounded to a quarter hour.
+- A day with a leave type and no times counts as leave (e.g. Annual Leave).
+- Leave types: Annual, Alternative, Sick, Stat Holiday, Leave Without Pay, Other.
 
 ## 5. Still needed
 
