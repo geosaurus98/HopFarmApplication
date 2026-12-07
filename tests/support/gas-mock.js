@@ -76,7 +76,8 @@ function createGas({ tz = 'Pacific/Auckland', user = 'owner@farm.nz', fileOrder 
         const f = {
           name: blob.name, bytes: blob.bytes, type: blob.type, created: new Date(clock.now()), trashed: false,
           getName: () => f.name, getDateCreated: () => f.created, setTrashed: (t) => { f.trashed = t; return f; },
-          getUrl: () => `https://drive.example/${blob.name}`, setDescription: () => f,
+          getId: () => `file-${blob.name.replace(/\./g, "-")}`, getUrl: () => `https://drive.google.com/file/d/file-${blob.name.replace(/\./g, "-")}/view`, setDescription: () => f,
+          getBlob: () => ({ getBytes: () => f.bytes, getContentType: () => f.type }), getParents: () => iter([folder]),
         };
         folder.files.push(f); files.push(f); return f;
       },
@@ -132,6 +133,7 @@ function createGas({ tz = 'Pacific/Auckland', user = 'owner@farm.nz', fileOrder 
       getFoldersByName: (n) => root.getFoldersByName(n),
       root,
       createFolder: (n) => root.createFolder(n),
+      getFileById: (id) => { const f = files.find((x) => x.getId() === id); if (!f) throw new Error('no file'); return f; },
       getFolderById: (id) => { const find = (f) => (f.getId() === id ? f : f.children.map(find).find(Boolean)); const f = find(root); if (!f) throw new Error('no folder'); return f; },
     },
     Utilities: {

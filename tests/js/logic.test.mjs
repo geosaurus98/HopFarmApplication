@@ -65,7 +65,15 @@ test('sample validation and duplicate bag warning', () => {
   const ok = { SampleNumber: '1042', CollectionDate: '2026-11-03', BlockVarietyID: 'A1', AreaHaAtCollection: 7.84 };
   assert.deepEqual(L.validateSample(ok, '2026-11-05'), {});
   assert.ok(L.validateSample({ ...ok, SampleNumber: '' }, '2026-11-05').SampleNumber);
-  assert.ok(L.validateSample({ ...ok, SampleNumber: '1.5' }, '2026-11-05').SampleNumber);
+  assert.deepEqual(L.validateSample({ ...ok, SampleNumber: 'A-12b' }, '2026-11-05'), {}, 'text Bag IDs are fine');
+  assert.ok(L.validateSample({ ...ok, SampleNumber: '12345678901234567' }, '2026-11-05').SampleNumber, 'more than 16 characters');
+  assert.deepEqual(L.validateSample({ ...ok, SampleNumber: '1234567890123456' }, '2026-11-05'), {}, '16 characters is allowed');
+  assert.ok(L.validateSample({ ...ok, SampleNumber: '   ' }, '2026-11-05').SampleNumber, 'blank is refused');
+  assert.equal(L.normaliseBagId(' 1042 '), 1042);
+  assert.equal(L.normaliseBagId('007'), '007');
+  assert.equal(L.normaliseBagId('a  12'), 'a 12');
+  assert.deepEqual(['A10', 'A2', '10', '2', 'b1'].sort(L.compareBags), ['2', '10', 'A2', 'A10', 'b1']);
+  assert.equal(L.duplicateBags({ SampleID: 'x', SampleNumber: ' ab1 ', CollectionDate: '2026-11-03' }, [{ SampleID: 'y', SampleNumber: 'AB1', CollectionDate: '2026-11-04', Status: 'Awaiting Analysis' }]).length, 1, 'same ID ignoring case');
   assert.ok(L.validateSample({ ...ok, CollectionDate: '2026-11-06' }, '2026-11-05').CollectionDate);
   assert.ok(L.validateSample({ ...ok, BlockVarietyID: '' }, '2026-11-05').BlockVarietyID);
   const others = [
