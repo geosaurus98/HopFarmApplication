@@ -124,3 +124,20 @@ only worth it if payroll must do all their work inside Excel.
 4. **Leave on a timesheet day:** a half day of leave plus a half day of work should
    be possible. Confirm.
 5. **Fatigue warning (optional):** the Stress and Fatigue Policy suggests warning about a very long day or too little rest between shifts. Wanted, and at what limits?
+
+## Jason's answers of 8 Dec 2026
+
+- **Take-up:** about **50% for a while**; the rest stay on paper or the manual
+  spreadsheet. So the Excel step has to work with a mix of app data and manual
+  timesheets.
+- **One-way only:** Excel reads the sheet automatically. Nothing is written back; keep
+  it simple.
+- **Leave balances:** not now ("it would start getting very complex").
+- **Who sees everyone's timesheets:** **all Admins** (and Owners).
+- **Public holidays:** entered by hand. Jason added a **comment above the Date column**
+  in his spreadsheet, so each day gets a free-text **comment** field.
+- **Night shifts:** no special marking (payroll handles it).
+- **Fatigue warning:** **not wanted** for now.
+
+Still to decide: whether the comment is per day or per task line (suggest per day),
+and how the Excel step will merge app timesheets with the manual ones.

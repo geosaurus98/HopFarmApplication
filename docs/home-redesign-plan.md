@@ -214,3 +214,29 @@ A **Settings** tab, edited by the Owner (in the sheet first, in the app later).
 - Visitor: what the visitor logs (name, company, who they're visiting?).
 - Hazard Register and Policies: where the PDFs live (Drive folder?).
 - Induction video link.
+
+## 4g. Jason's answers of 8 Dec 2026
+
+The detail is in each plan file. In short:
+
+- **Policy files:** sent by Jason (not yet in this project).
+- **Risk rating 5 is amber** (green to 4, amber 5 to 9, red 10 and over).
+- **Hazard review dates:** Jason is reviewing them on 9 Dec and will send the updated
+  register, so the import waits for it.
+- **Sign-off people:** the General Manager and **Ewan Morrell** (Health & Safety
+  Manager), as named people, set in Settings.
+- **Accident report in the app:** page 1 in full, plus only the *Immediate actions*
+  box from page 2. The rest of page 2 is done in the office on paper; a printout is
+  filed. So the app needs a **print view** that looks like the paper form.
+- **Timesheets:** take-up will be about 50% for a while, with the rest staying manual.
+  One-way to Excel only. No leave balances for now. No fatigue warning. Admins all see
+  everyone's timesheets. Public holidays are entered by hand; a per-day **comment** is
+  added.
+- **Leave:** past-dated leave needs approval; people see the last 12 months; half
+  days only at the start or end.
+- **Policies:** online only; the app records who has read each policy and when, and
+  asks again when a policy changes; visitors see only the Hunting and Near Miss
+  reporting policies.
+- **Videos:** only the induction video, now a **Vimeo** link.
+- **Not wanted:** first aiders list, sickness register, PPE lookup (all kept
+  elsewhere), the fatigue warning, and leave balances.

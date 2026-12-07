@@ -130,8 +130,7 @@ later). Cells are coloured red, amber or green.
 | 6 to 9 | **Amber** | 6 (3 × 2, 2 × 3), 8 (2 × 4), 9 (3 × 3) |
 | 10 and above | **Red** | 10 (5 × 2), 12, 15, 16 |
 
-- **One gap:** no rating of 5 appears in the sample (it can only come from 1 × 5 or
-  5 × 1). I'd treat 5 as amber (green stops at 4) unless Jason says otherwise.
+- **Rating of 5:** none appears in the sample. **Jason confirmed it is amber** (green to 4, amber 5 to 9, red 10 and over).
 - The first rule from the earlier small picture, that a "6" was sometimes green, was
   a misreading.
 
@@ -231,3 +230,48 @@ manager". Suggested answers are in brackets.
    tablet?
 4. Is the **WorkSafe "notifiable" question** just a Yes/No for the Admin, or should the
    app show the WorkSafe phone number and website when Yes is ticked?
+
+## 11. Jason's answers of 8 Dec 2026 (these replace the earlier page 2 plan)
+
+**What is done in the app**
+- **Page 1 in full.**
+- From page 2, **only the "Immediate actions required to prevent re-occurrence"**
+  box. The rest of page 2 (new significant risk, action table, WorkSafe, GM and H&S
+  comments, sign-off) is done **in the office, on paper**, and a **printout is filed**
+  for now.
+- So the app needs a **print view** of the report in the paper form's layout (page 1
+  plus the immediate actions), to file. The rest of page 2 can be added later, and
+  Jason's answers for it are kept here for then.
+
+**Answers for the later page 2**
+- People on an action: **anyone can be entered** (typed or picked).
+- Who marks an action complete: the **General Manager or the H&S Manager**.
+- WorkSafe notifiable: show the contact details; record the **date notified and a
+  reference**.
+- GM and H&S comments are **not** signed separately. A **typed name, position and
+  automatic date** is enough.
+- **Only the General Manager can reopen** a closed report.
+- Page 2 is an **office** task (so can need internet).
+
+**Sign-off people:** the **General Manager** and **Ewan Morrell**, the Health & Safety
+Manager, as named people in Settings (not just "an Admin").
+
+**Body diagram:** a small body on the form that, when tapped, opens a **larger
+interactive body** in a pop-up to mark the injury. Not answered: the injured person's
+contact number.
+
+**Monthly meeting:** instead of a generated list, Jason wants a section for
+**previous meeting minutes** (see 11b).
+
+**11b. Meeting minutes section (new):** a list of past H&S meetings (date, title,
+the minutes as a PDF or link), newest first. Open to all? Uploaded by whom? To ask.
+
+**Hazard Register**
+- **A rating of 5 is amber.** Green 1 to 4, amber 5 to 9, red 10 and over.
+- Jason is **reviewing the dates on 9 Dec** and will send the updated register; the
+  import waits for that file. Review flags in Needs Attention follow the new dates.
+
+**Anonymous reports, report numbers, hazard approval** are as decided earlier.
+
+**Open from this:** the injured person's contact number (wanted?), who sees and uploads
+the meeting minutes, and the names/logins for the General Manager and Ewan Morrell.

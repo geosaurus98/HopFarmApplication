@@ -129,3 +129,25 @@ roles. The policy text is shown as written.
 9. **PPE by position:** should the app show the PPE table as a lookup by position?
 10. **Sickness Record:** is there a paper or Excel record now, and should the app keep it?
 11. **Fatigue warning:** should the timesheet warn about a very long day or too little rest between shifts? If so, what limits (for example over 12 hours, or under 10 hours between shifts)?
+
+## Jason's answers of 8 Dec 2026
+
+- **Files:** he has sent the files for all 14 (they aren't in this project yet).
+- **Offline:** not needed. Links to the PDFs in Google Drive are fine.
+- **Read records: yes.** The app records **who has read each policy and when**, and asks
+  again when a policy is updated. So each policy needs a **version** (already planned)
+  and an **"I have read this"** button; a new version makes it unread for everyone.
+  Admins can see who has and hasn't read each one. Everyone who signs in (Trainees
+  too) is included; visitors aren't.
+- **Visitors** see only the **Farm Hunting and Trapping Policy** and the **Near-miss/
+  Accident/Incident Reporting Policy**, in addition to the induction video and the
+  Hazard Register.
+- **Videos:** only the induction video for now, a **Vimeo** address
+  (vimeo.com/1053880927). The visitor flow currently plays the YouTube one. To confirm it
+  replaces it.
+- **Not wanted:** first aiders list (on the wall), sickness register (on the shared
+  drive), PPE lookup (a physical folder of S.O.P's). The post-incident test question
+  and the fatigue warning aren't wanted either.
+
+New questions: which roles must read which policies (all of them, or some)? Should
+there be a reminder for unread policies (a badge, or Needs Attention for admins)?

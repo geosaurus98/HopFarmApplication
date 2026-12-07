@@ -81,3 +81,14 @@ What that changes:
 4. How long do old requests stay visible: always, or by year?
 5. The first and last day of leave: is it **a half day at the start or end only**,
    or also a half day in the middle?
+
+## Jason's answers of 8 Dec 2026
+
+- **Past-dated leave** (such as sick days already taken) **needs approval**.
+- **History:** people see their **last 12 months** of requests.
+- **Half days** only at the **start or end** of a leave period, not in the middle.
+- **Leave balances** aren't wanted for now.
+- Approver is the **Owner** (earlier answer). The email to the person when decided is
+  skipped.
+
+All the leave questions are now answered.
