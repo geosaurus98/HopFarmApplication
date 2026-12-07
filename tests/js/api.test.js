@@ -159,7 +159,7 @@ test('validation rejects bad samples and leaves without losing the rest of the b
     { table: 'Samples', id: 'bad id!', patch: {} },
   ]);
   assert.deepEqual(res.results.map((r) => r.ok), [false, false, true, false, false, false, false, true, false, false]);
-  assert.match(res.results[0].error, /Bag number/);
+  assert.match(res.results[0].error, /Bag ID/);
   assert.match(res.results[1].error, /Unknown block/);
   assert.match(res.results[3].error, /0 or more/);
   assert.match(res.results[4].error, /blank/);
@@ -216,7 +216,7 @@ test('full analysis workflow, completion below target, export one row per leaf',
   push(g, COL, [newSample('sample-0001')]);
   const ops = [{ table: 'Samples', id: 'sample-0001', patch: { Status: 'Analysis In Progress', AnalysisStartedAt: '2026-11-04T00:00:00Z', AnalysisStartedBy: 'lab@farm.nz' } }];
   for (let n = 1; n <= 3; n++) ops.push(newLeaf(`leaf-0000${n}`, 'sample-0001', n, counts(n, 1, 2, 0, n === 3 ? 1 : 0)));
-  ops.push({ table: 'Samples', id: 'sample-0001', patch: { Status: 'Analysis Complete', AnalysisCompletedAt: '2026-11-04T02:00:00Z', CompletedBy: 'lab@farm.nz', ActualLeafCount: 3, EarlyCompletionReason: 'Damaged leaves' } });
+  ops.push({ table: 'Samples', id: 'sample-0001', patch: { Status: 'Analysis Complete', AnalysisCompletedAt: new Date(Date.now() - 86400000).toISOString(), CompletedBy: 'lab@farm.nz', ActualLeafCount: 3, EarlyCompletionReason: 'Damaged leaves' } });
   const res = push(g, LAB, ops);
   assert.ok(res.results.every((r) => r.ok), JSON.stringify(res.results));
   const [s] = g.table('Samples');
@@ -325,9 +325,16 @@ test('photo upload is idempotent and only accepts images', () => {
   const dataUrl = `data:image/jpeg;base64,${Buffer.from('fakejpeg').toString('base64')}`;
   const a = g.post({ action: 'uploadPhoto', ...COL, photoId: 'photo-0001', dataUrl, kind: 'sample' });
   const b = g.post({ action: 'uploadPhoto', ...COL, photoId: 'photo-0001', dataUrl, kind: 'sample' });
-  assert.equal(a.url, 'https://drive.example/photo-0001.jpg');
+  assert.equal(a.url, 'https://drive.google.com/file/d/file-photo-0001-jpg/view');
   assert.equal(b.url, a.url);
   assert.equal(g.files.length, 1);
+  // Viewing: the app asks the server for the picture, so nobody needs a Google account.
+  const got = g.post({ action: 'getPhoto', ...COL, url: a.url });
+  assert.equal(got.ok, true, JSON.stringify(got));
+  assert.equal(got.dataUrl, dataUrl);
+  assert.equal(g.post({ action: 'getPhoto', ...COL, url: 'https://drive.google.com/file/d/not-ours/view' }).ok, false);
+  assert.equal(g.post({ action: 'getPhoto', ...COL, url: 'https://example.com/x.jpg' }).ok, false);
+  assert.equal(g.post({ action: 'getPhoto', url: a.url }).ok, false, 'sign-in needed');
   assert.equal(g.post({ action: 'uploadPhoto', ...COL, photoId: 'photo-0002', dataUrl: 'data:text/html;base64,AAAA' }).ok, false);
 });
 
@@ -353,7 +360,7 @@ test('data quality report and spreadsheet menu exports', () => {
   g.addRow('LeafAnalysis', { LeafAnalysisID: 'orphan-leaf', SampleID: 'ghost', LeafNumber: 1, ...counts() });
   g.gs.buildDataQualityReport();
   const issues = g.table('Report_DataQuality').map((r) => r.Issue).join('\n');
-  for (const e of ['does not exist', 'no leaf records', 'Bag number also used', 'unusually high', 'Completed below target']) {
+  for (const e of ['does not exist', 'no leaf records', 'Bag ID also used', 'unusually high', 'Completed below target']) {
     assert.match(issues, new RegExp(e));
   }
   g.gs.buildLeafExport();
@@ -912,4 +919,16 @@ test('adding a person: email is optional (an ID is made from the username)', () 
   assert.equal(r.ok, true, r.error);
   assert.equal(r.user.UserEmail, 'tom2@workers.hopfarm');
   assert.match(save({ UserEmail: 'not-an-email', Username: 'xx', FullName: 'X' }).error, /valid email address, or leave it blank/);
+});
+
+test('Bag ID accepts text up to 16 characters, is required, and whole numbers stay numbers', () => {
+  const g = createSeededGas();
+  const r = (id, extra) => push(g, COL, [newSample(id, extra)]).results[0];
+  assert.equal(r('sample-t1', { SampleNumber: 'AB-12 x' }).ok, true);
+  assert.equal(r('sample-t2', { SampleNumber: '  1050 ' }).ok, true);
+  assert.equal(r('sample-t3', { SampleNumber: '1234567890123456' }).ok, true);
+  assert.match(r('sample-t4', { SampleNumber: '12345678901234567' }).error, /at most 16/);
+  assert.match(r('sample-t5', { SampleNumber: '   ' }).error, /Bag ID is required/);
+  const ids = g.table('Samples').map((s) => s.SampleNumber);
+  assert.deepEqual(ids.slice(0, 2), ['AB-12 x', 1050]);
 });

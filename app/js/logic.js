@@ -209,11 +209,23 @@ export function highCounts(leaf) {
   return LEAF_INPUT_FIELDS.filter((f) => Number(leaf[f.key]) > HIGH_COUNT);
 }
 
+export const BAG_ID_MAX = 16;
+
+/** A Bag ID is text of 1 to 16 characters. Plain whole numbers (7, 1042) stay numbers so older data and sorting are unchanged. */
+export function normaliseBagId(v) {
+  const t = String(v === null || v === undefined ? '' : v).trim().replace(/\s+/g, ' ');
+  return /^[1-9]\d{0,14}$/.test(t) ? Number(t) : t;
+}
+
+/** Orders Bag IDs the way people expect: 2 before 10, and A2 before A10. */
+export function compareBags(a, b) {
+  return String(a).localeCompare(String(b), undefined, { numeric: true, sensitivity: 'base' });
+}
+
 export function validateSample(s, today = todayLocal()) {
   const errors = {};
-  const n = Number(s.SampleNumber);
-  if (isBlank(s.SampleNumber)) errors.SampleNumber = 'Enter the number written on the sample bag.';
-  else if (!Number.isInteger(n) || n <= 0) errors.SampleNumber = 'Bag number must be a whole number above zero.';
+  if (isBlank(String(s.SampleNumber ?? '').trim())) errors.SampleNumber = 'Enter the Bag ID written on the sample bag.';
+  else if (String(s.SampleNumber).trim().length > BAG_ID_MAX) errors.SampleNumber = `Bag ID can be at most ${BAG_ID_MAX} characters.`;
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(s.CollectionDate || ''))) errors.CollectionDate = 'Choose the collection date.';
   else if (s.CollectionDate > today) errors.CollectionDate = 'Collection date cannot be in the future.';
   if (isBlank(s.BlockVarietyID)) errors.BlockVarietyID = 'Choose the block and variety.';
@@ -225,7 +237,15 @@ export function validateSample(s, today = todayLocal()) {
 export function duplicateBags(sample, samples) {
   const season = seasonOf(sample.CollectionDate);
   return samples.filter((o) => o.SampleID !== sample.SampleID && o.Status !== STATUS.CANCELLED &&
-    String(o.SampleNumber) === String(sample.SampleNumber) && (o.Season || seasonOf(o.CollectionDate)) === season);
+    String(o.SampleNumber).trim().toLowerCase() === String(sample.SampleNumber).trim().toLowerCase() && (o.Season || seasonOf(o.CollectionDate)) === season);
+}
+
+/** The next bag number not yet used this season (the highest so far, plus one). */
+export function nextFreeBag(collectionDate, samples) {
+  const season = seasonOf(collectionDate);
+  const used = samples.filter((o) => o.Status !== STATUS.CANCELLED && (o.Season || seasonOf(o.CollectionDate)) === season)
+    .map((o) => Number(o.SampleNumber)).filter((n) => Number.isFinite(n));
+  return (used.length ? Math.max(...used) : 0) + 1;
 }
 
 /** Fields copied from the block when it is chosen; frozen afterwards (§5.3). */
@@ -295,7 +315,7 @@ export function leafExportRows(samples, leaves, nameOf = (e) => e) {
     .filter((l) => byId.has(l.SampleID))
     .map((l) => [byId.get(l.SampleID), l])
     .sort(([sa, a], [sb, b]) => String(sa.CollectionDate).localeCompare(String(sb.CollectionDate)) ||
-      Number(sa.SampleNumber) - Number(sb.SampleNumber) || String(sa.SampleID).localeCompare(String(sb.SampleID)) ||
+      compareBags(sa.SampleNumber, sb.SampleNumber) || String(sa.SampleID).localeCompare(String(sb.SampleID)) ||
       Number(a.LeafNumber) - Number(b.LeafNumber))
     .map(([s, l]) => [
       s.SampleID, s.SampleNumber, s.Season || seasonOf(s.CollectionDate), s.CollectionDate, weekStarting(s.CollectionDate),
@@ -310,7 +330,7 @@ export function leafExportRows(samples, leaves, nameOf = (e) => e) {
 export function summaryRows(samples, leavesBySample) {
   return samples
     .filter((s) => s.Status !== STATUS.CANCELLED)
-    .sort((a, b) => String(a.CollectionDate).localeCompare(String(b.CollectionDate)) || Number(a.SampleNumber) - Number(b.SampleNumber))
+    .sort((a, b) => String(a.CollectionDate).localeCompare(String(b.CollectionDate)) || compareBags(a.SampleNumber, b.SampleNumber))
     .map((s) => {
       const sum = sampleSummary(s, leavesBySample.get(s.SampleID) || []);
       const blank = (v) => (v === null ? '' : v);
