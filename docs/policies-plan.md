@@ -14,7 +14,7 @@ buttons and "Videos" button on his H&S menu sketch.
   them on a phone means a PDF with pinch to zoom, or the text shown in the app.
 - All are **Version 1**, dated either 10/02/23 or 07/03/23.
 
-### Policies seen so far (13 of the 14)
+### The 14 policies (all now named)
 
 | Policy | Version date | Pages |
 |---|---|---|
@@ -31,8 +31,11 @@ buttons and "Videos" button on his H&S menu sketch.
 | Farm Hunting and Trapping Policy | 24/06/26 | 1 |
 | PPE Policy | 10/02/23 | 3 |
 | Sickness Policy | 07/03/23 | 1 |
+| Stress and Fatigue Policy | 07/03/23 | 4 |
 
-The Food Safety Policy also refers to a *Food Safety Manual*. That makes **13 seen**, so about **1 is still unnamed**.
+The Food Safety Policy also refers to a *Food Safety Manual*. That makes **14, matching the 14 Policies buttons** on Jason's menu sketch. The
+Stress and Fatigue pictures showed page 1 twice and page 4, not pages 2 and 3, so
+the real files are needed rather than copying from pictures.
 The newest policy (Hunting and Trapping) is dated 24/06/26, so versions and dates
 will change over time and the list needs to show them.
 
@@ -59,6 +62,12 @@ will change over time and the list needs to show them.
   copied from the Word file. It also says hi-vis must be worn in the hop gardens
   during harvest and earplugs are not allowed in processing areas. An optional
   **"what PPE do I need?"** screen, by position, could sit next to the policy.
+- **Stress and Fatigue** lists signs and effects of fatigue and says regular sleep is
+  the only long-term fix. It links to the **Fatigue** hazard (no. 25, "Take regular
+  breaks, make sure you get enough sleep") and to the "Fatigue" box on the accident
+  form. With night shifts and split shifts on the timesheet (7pm to 4am, two
+  shifts a day), the timesheet could **warn about a very long day or a short rest
+  between shifts**. An idea only; to ask Jason.
 - **The Sickness Policy** says anyone with vomiting or diarrhoea in the last 48
   hours must tell their supervisor before starting work, and that "a record of all
   employee illnesses will be kept in the Sickness Record". A small **sickness
@@ -103,7 +112,7 @@ roles. The policy text is shown as written.
 
 ## Questions
 
-1. **The last policy** (name) and the **Word or PDF files for all 14**. Which are S.O.P's rather than policies?
+1. The **Word or PDF files for all 14** (the names are now known). Which are S.O.P's rather than policies?
 2. **Offline:** do workers need to read policies with no signal?
 3. **Acknowledgement:** should the app record that a worker has **read** a policy
    (name and date), for example during induction? It's a common audit
@@ -117,3 +126,4 @@ roles. The policy text is shown as written.
 8. **Post-incident testing:** should the accident form ask whether a drug and alcohol test is required?
 9. **PPE by position:** should the app show the PPE table as a lookup by position?
 10. **Sickness Record:** is there a paper or Excel record now, and should the app keep it?
+11. **Fatigue warning:** should the timesheet warn about a very long day or too little rest between shifts? If so, what limits (for example over 12 hours, or under 10 hours between shifts)?

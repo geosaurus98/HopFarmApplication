@@ -103,3 +103,4 @@ nothing is lost if Excel changes. An emailed CSV can be added later if wanted.
    does payroll sort it out in Excel?
 4. **Leave on a timesheet day:** a half day of leave plus a half day of work should
    be possible. Confirm.
+5. **Fatigue warning (optional):** the Stress and Fatigue Policy suggests warning about a very long day or too little rest between shifts. Wanted, and at what limits?
