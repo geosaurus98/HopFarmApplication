@@ -5,7 +5,7 @@ import * as db from './db.js';
 import * as L from './logic.js';
 import { api, OfflineError } from './sync.js';
 import { h, mount, toast, field } from './ui.js';
-import { viewHsForm, FORM_OF_PATH, flushHsReports } from './hs.js';
+import { viewHsForm, viewHsReports, viewHsReport, FORM_OF_PATH, flushHsReports } from './hs.js';
 
 let ctx; // shared helpers from app.js: { main, go, session }
 export function initMenus(context) { ctx = context; }
@@ -36,6 +36,8 @@ const bigTile = (href, label, cls, extra = {}) => h('a', { class: `tile big-tile
 
 export const menuRoutes = [
   [/^#\/hs$/, viewHs],
+  [/^#\/hs\/reports$/, viewHsReports],
+  [/^#\/hs\/report\/([\w-]+)$/, viewHsReport],
   [/^#\/hs\/([\w-]+)$/, viewHsPage],
   [/^#\/timesheets$/, viewTimesheets],
 ];
@@ -65,7 +67,8 @@ function viewHs() {
   flushHsReports().catch(() => {});
   mount(ctx.main(),
     h('h1', {}, 'Health & Safety Reporting'),
-    h('div', { class: 'tiles two big-tiles', id: 'hsMenu' }, HS_ITEMS.map(([path, label]) => bigTile(`#/hs/${path}`, label, 'hs'))));
+    h('div', { class: 'tiles two big-tiles', id: 'hsMenu' }, HS_ITEMS.map(([path, label]) => bigTile(`#/hs/${path}`, label, 'hs'))),
+    L.isAdminRole(ctx.session().user.Role) ? h('p', { class: 'center' }, h('a', { class: 'btn secondary', id: 'hsReportsLink', href: '#/hs/reports' }, 'Reports (admins)')) : null);
 }
 
 function viewHsPage(path) {

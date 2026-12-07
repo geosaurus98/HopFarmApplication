@@ -12,6 +12,13 @@ export const IMMEDIATE_ACTIONS = Object.freeze(['Stop work and report immediatel
 export const NEAR_MISS_KINDS = Object.freeze(['Unsafe conditions', 'Unsafe act', 'Unsafe equipment', 'Unsafe use of equipment']);
 export const OBSERVATION_REASONS = Object.freeze(['Reduced risk of injury', 'Prevented an injury', 'Good use of PPE', 'Protected equipment or plant',
   'Encouraged safety culture', 'Looking out for others', 'Other reason']);
+export const WHO_INVOLVED = Object.freeze(['Employee', 'Casual worker', 'Contractor', 'Visitor', 'Other']);
+export const SEVERITIES = Object.freeze(['No harm', 'First aid', 'Minor injury', 'Major injury']);
+export const TREATMENTS = Object.freeze(['Nil', 'First aid', 'Medical attention', 'Emergency services']);
+export const IMMEDIATE_CAUSES = Object.freeze(['Inadequate guarding', 'Fatigue', 'Defective tools or equipment', 'Hazardous arrangements',
+  'Unsafe conditions', 'Unsafe design', 'Poor housekeeping', 'Environmental conditions']);
+export const SUBSTANDARD_ACTS = Object.freeze(['Operating without authority', 'Overloading equipment', 'Disabling safety devices', 'Using unsafe equipment',
+  'Not using supplied PPE', 'Not using lockout or isolation', 'Unsafe positioning', 'Unsafe act, distraction or horseplay']);
 export const LIKELIHOODS = Object.freeze([
   ['Rarely', 'once per 10 years'], ['Unlikely', 'could occur but is unlikely'], ['Possible', 'every 1 to 5 years'],
   ['Probable', 'will happen in the next year'], ['Almost certain', 'will happen soon']]);
@@ -41,9 +48,42 @@ const picked = (root, name) => [...root.querySelectorAll(`input[name="${name}"]:
 const FORMS = {
   'near-miss': { title: 'Near-miss Form', help: 'A near miss is something that could have caused harm or damage, but didn\'t.', anon: true },
   observation: { title: 'Safety Observation Form', help: 'Record good safety behaviour you have seen.', anon: true },
+  accident: { title: 'Accident Form', help: 'Report within 24 hours. For a major injury or emergency call 111 first, then contact Jason.', anon: false },
   hazard: { title: 'New Hazard Form', help: 'Report a hazard. An admin will check it before it goes on the Hazard Register.', anon: false },
 };
-export const FORM_OF_PATH = Object.freeze({ 'near-miss': 'near-miss', observation: 'observation', 'new-hazard': 'hazard' });
+export const FORM_OF_PATH = Object.freeze({ 'near-miss': 'near-miss', observation: 'observation', accident: 'accident', 'new-hazard': 'hazard' });
+
+const SVG = 'http://www.w3.org/2000/svg';
+const svgEl = (tag, attrs = {}) => { const e = document.createElementNS(SVG, tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); return e; };
+
+/** A simple front or back body outline. `marks` are [{x,y}] in percent; with `onChange` the person can tap to add or remove marks. */
+export function bodyDiagram(view, marks, onChange) {
+  const svg = svgEl('svg', { viewBox: '0 0 100 200', class: 'body-svg', role: 'img', 'aria-label': `${view} of the body` });
+  const body = { fill: '#f1ece4', stroke: '#555', 'stroke-width': 1.5 };
+  svg.append(svgEl('circle', { cx: 50, cy: 14, r: 11, ...body }), svgEl('rect', { x: 34, y: 27, width: 32, height: 66, rx: 8, ...body }),
+    svgEl('rect', { x: 17, y: 29, width: 14, height: 62, rx: 7, ...body }), svgEl('rect', { x: 69, y: 29, width: 14, height: 62, rx: 7, ...body }),
+    svgEl('rect', { x: 35, y: 92, width: 13, height: 98, rx: 6, ...body }), svgEl('rect', { x: 52, y: 92, width: 13, height: 98, rx: 6, ...body }));
+  const dots = svgEl('g');
+  svg.append(dots);
+  const draw = () => {
+    dots.replaceChildren();
+    marks.forEach((m, i) => {
+      const c = svgEl('circle', { cx: m.x, cy: m.y / 100 * 200, r: 4, fill: '#d32f2f', stroke: '#fff', 'stroke-width': 1 });
+      if (onChange) c.addEventListener('click', (e) => { e.stopPropagation(); marks.splice(i, 1); draw(); onChange(); });
+      dots.append(c);
+    });
+  };
+  if (onChange) {
+    svg.addEventListener('click', (e) => {
+      const r = svg.getBoundingClientRect();
+      if (marks.length >= 10) return;
+      marks.push({ x: Math.round((e.clientX - r.left) / r.width * 100), y: Math.round((e.clientY - r.top) / r.height * 100) });
+      draw(); onChange();
+    });
+  }
+  draw();
+  return svg;
+}
 
 let hsConfig = { allowAnonymous: false };
 async function loadConfig() {
@@ -82,6 +122,32 @@ export async function viewHsForm(path) {
     body = [field('Who did you see and what were they doing?', who), field('How is this positive for safety? (tick any)', reasons),
       h('label', { class: 'check-row', for: 'hsTold' }, told, h('span', {}, 'I told the person'))];
     collect = () => ({ who: who.value, reasons: picked(reasons, 'reasons'), toldPerson: told.checked });
+  } else if (type === 'accident') {
+    const people = h('input', { id: 'hsPeople', type: 'text', placeholder: 'Name(s)' });
+    const site = h('input', { id: 'hsSite', type: 'text', placeholder: 'e.g. Main farm' });
+    const who = radios('who', WHO_INVOLVED.map((x) => [x]), 'hsWho');
+    const what = text('hsWhat', 5);
+    const sev = radios('severity', SEVERITIES.map((x) => [x]), 'hsSeverity');
+    const treat = radios('treatment', TREATMENTS.map((x) => [x]), 'hsTreatment');
+    const details = text('hsTreatmentDetails'); const by = h('input', { id: 'hsTreatedBy', type: 'text' });
+    const front = []; const back = [];
+    const count = h('p', { class: 'muted small', id: 'hsMarkCount' });
+    const upd = () => { count.textContent = `${front.length + back.length} mark(s). Tap the body to mark where; tap a mark to remove it.`; };
+    upd();
+    const diagram = h('div', { class: 'body-pair', id: 'hsBody' },
+      h('figure', {}, bodyDiagram('front', front, upd), h('figcaption', {}, 'Front')),
+      h('figure', {}, bodyDiagram('back', back, upd), h('figcaption', {}, 'Back')));
+    const causes = checks('immediateCauses', IMMEDIATE_CAUSES, 'hsCauses'); const acts = checks('substandardActs', SUBSTANDARD_ACTS, 'hsActs');
+    const actions = text('hsActions');
+    body = [field('Person(s) involved', people), field('Who was involved?', who), field('Site', site), field('Describe what happened', what),
+      field('How serious was it?', sev), field('Treatment', treat), field('Brief description of the treatment', details), field('Treated by', by),
+      field('Where on the body', diagram), count,
+      field('Immediate causes (tick all that apply)', causes), field('Substandard acts (tick all that apply)', acts),
+      field('Immediate actions to stop it happening again', actions)];
+    collect = () => ({ people: people.value, who: picked(who, 'who')[0] || '', site: site.value, what: what.value,
+      severity: picked(sev, 'severity')[0] || '', treatment: picked(treat, 'treatment')[0] || '', treatmentDetails: details.value, treatedBy: by.value,
+      bodyMarks: [...front.map((m) => ({ view: 'front', ...m })), ...back.map((m) => ({ view: 'back', ...m }))],
+      immediateCauses: picked(causes, 'immediateCauses'), substandardActs: picked(acts, 'substandardActs'), immediateActions: actions.value });
   } else {
     const desc = text('hsDesc'); const wrong = text('hsWrong'); const controls = text('hsControls');
     const like = radios('likelihood', LIKELIHOODS, 'hsLikelihood');
@@ -131,6 +197,12 @@ export function checkReport(r) {
     if (!r.immediateAction) return 'Choose what to do now.';
     if (!r.kinds.length) return 'Tick what kind of near-miss it was.';
     if (!r.what.trim()) return 'Say what happened, or could have happened.';
+  } else if (r.type === 'accident') {
+    if (!r.people.trim()) return 'Say who was involved.';
+    if (!r.who) return 'Choose who was involved.';
+    if (!r.what.trim()) return 'Describe what happened.';
+    if (!r.severity) return 'Choose how serious it was.';
+    if (!r.treatment) return 'Choose the treatment given.';
   } else if (r.type === 'observation') {
     if (!r.who.trim()) return 'Say who you saw and what they were doing.';
     if (!r.reasons.length) return 'Tick how this is positive for safety.';
@@ -167,4 +239,62 @@ export async function flushHsReports() {
     }
   } finally { flushing = false; }
   return sent;
+}
+
+// ---------------------------------------------------------------------------
+// Admins: the list of reports, and a print view laid out like the paper form.
+// ---------------------------------------------------------------------------
+const TYPE_LABEL = { 'near-miss': 'Near-miss', observation: 'Safety observation', hazard: 'New hazard', accident: 'Accident / incident' };
+const when = (v) => { const d = new Date(v); return isNaN(d.getTime()) ? String(v || '') : d.toLocaleString('en-NZ', { dateStyle: 'medium', timeStyle: 'short' }); };
+let listCache = [];
+
+export async function viewHsReports() {
+  if (!ctx.session() || !L.isAdminRole(ctx.session().user.Role)) return ctx.go('#/hs');
+  const list = h('div', { id: 'hsReports' }, h('p', { class: 'muted' }, 'Loading…'));
+  mount(ctx.main(), h('h1', {}, 'H&S Reports'), list);
+  try {
+    listCache = (await api('hsList')).reports;
+  } catch (e) {
+    list.replaceChildren(h('p', { class: 'error' }, e instanceof OfflineError ? 'You need internet to see the reports.' : e.message));
+    return;
+  }
+  if (!listCache.length) { list.replaceChildren(h('p', { class: 'muted' }, 'No reports yet.')); return; }
+  list.replaceChildren(h('div', { class: 'report-list' }, listCache.map((r) => h('a', { class: 'report-row', href: `#/hs/report/${r.id}` },
+    h('strong', {}, r.number), ' ', h('span', { class: 'pill' }, r.status),
+    r.details.late ? h('span', { class: 'pill late' }, 'Late report') : null,
+    h('div', { class: 'muted small' }, `${TYPE_LABEL[r.type] || r.type} · ${when(r.eventDate)} · ${r.reportedBy}`),
+    h('div', {}, r.summary)))));
+}
+
+const line = (label, value) => h('tr', {}, h('th', {}, label), h('td', {}, value === undefined || value === '' ? '—' : Array.isArray(value) ? (value.join(', ') || '—') : String(value)));
+
+export async function viewHsReport(id) {
+  if (!ctx.session() || !L.isAdminRole(ctx.session().user.Role)) return ctx.go('#/hs');
+  if (!listCache.length) { try { listCache = (await api('hsList')).reports; } catch (e) { return ctx.go('#/hs/reports'); } }
+  const r = listCache.find((x) => x.id === id);
+  if (!r) return ctx.go('#/hs/reports');
+  const d = r.details;
+  const rows = [line('Report number', r.number), line('Status', r.status), line('Reported by', r.reportedBy), line('Date and time of event', when(r.eventDate)),
+    line('Reported on', when(r.reportedAt)), line('Location', r.location)];
+  if (r.type === 'accident') {
+    rows.push(line('Person(s) involved', d.people), line('Who', d.who), line('Site', d.site), line('What happened', d.what),
+      line('Severity', d.severity), line('Treatment', d.treatment), line('Treatment details', d.treatmentDetails), line('Treated by', d.treatedBy),
+      line('Immediate causes', d.immediateCauses), line('Substandard acts', d.substandardActs), line('Immediate actions', d.immediateActions));
+  } else if (r.type === 'near-miss') {
+    rows.push(line('What to do now', d.action), line('Type', d.kinds), line('What happened', d.what), line('Done to prevent it', d.prevented));
+  } else if (r.type === 'observation') {
+    rows.push(line('Who and what', d.who), line('Positive because', d.reasons), line('Told the person', d.toldPerson));
+  } else {
+    rows.push(line('Hazard', d.description), line('What could go wrong', d.whatCouldGoWrong), line('Likelihood', d.likelihood),
+      line('Consequence', d.consequence), line('Risk rating', `${d.rating} (${d.colour})`), line('Control measures', d.controls));
+  }
+  const flags = [d.late ? 'Late report: made more than 24 hours after the event.' : '', d.majorInjury ? 'Major injury: a formal investigation is required.' : ''].filter(Boolean);
+  mount(ctx.main(),
+    h('div', { class: 'card print-sheet', id: 'hsPrint' },
+      h('h1', {}, `${TYPE_LABEL[r.type] || r.type} report ${r.number}`),
+      ...flags.map((f) => h('p', { class: 'error' }, f)),
+      h('table', { class: 'print-table' }, h('tbody', {}, rows)),
+      r.type === 'accident' && d.bodyMarks && d.bodyMarks.length ? h('div', { class: 'body-pair' },
+        ['front', 'back'].map((v) => h('figure', {}, bodyDiagram(v, d.bodyMarks.filter((m) => m.view === v), null), h('figcaption', {}, v[0].toUpperCase() + v.slice(1))))) : null,
+      h('div', { class: 'row end no-print' }, h('button', { class: 'btn primary', id: 'hsPrintBtn', onclick: () => window.print() }, 'Print'))));
 }

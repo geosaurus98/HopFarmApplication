@@ -146,3 +146,8 @@ Adds the near-miss, safety observation and new hazard forms. Paste the new `Setu
 `HsReportEmails` and `HsNoticeEmails` settings (add Richard's address to
 `HsNoticeEmails`); the first email may ask for Google's one-time permission, so run
 **Send me a test email** first.
+
+## Server changes in 1.13.0
+
+Adds the accident form and, for admins, the H&S Reports list with a print view. Paste
+the new `Api.gs` (Setup.gs is unchanged from 1.12.0) and publish a new version.

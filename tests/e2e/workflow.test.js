@@ -414,6 +414,25 @@ test('shared tablet: collect offline, analyse leaf by leaf, complete, admin repo
     await shot('01c3-hazard-form');
     await page.click('#backBtn');
     await page.waitForSelector('#hsMenu');
+    // Accident form with a mark on the body diagram.
+    await page.click('text=Accident Form');
+    await page.waitForSelector('#hsBody');
+    await page.fill('#hsWhere', 'Packing shed');
+    await page.fill('#hsPeople', 'Kiri Tane');
+    await page.check('input[name=who][value="Employee"]');
+    await page.fill('#hsWhat', 'Cut a finger on a blade');
+    await page.check('input[name=severity][value="First aid"]');
+    await page.check('input[name=treatment][value="First aid"]');
+    await page.click('#hsBody svg >> nth=0', { position: { x: 60, y: 100 } });
+    assert.match(await page.textContent('#hsMarkCount'), /^1 mark/);
+    await shot('01c4-accident-form');
+    await page.click('#hsSend');
+    await page.waitForSelector('#hsMenu');
+    for (let i = 0; i < 20 && g.table('HsReports').length < 2; i++) await page.waitForTimeout(250);
+    const acc = g.table('HsReports').find((x) => x.ReportType === 'accident');
+    assert.equal(acc.ReportNumber, 'AC-0001');
+    assert.equal(JSON.parse(acc.Details).bodyMarks.length, 1);
+    assert.equal(await page.isVisible('#hsReportsLink'), false, 'only admins see the reports list');
     // A Trainee can't open other sections by address.
     await page.goto(`${url}/#/mites`);
     await page.waitForSelector('#hsMenu');

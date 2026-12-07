@@ -1084,3 +1084,33 @@ test('H&S reports: near-miss, observation and hazard are validated, numbered per
   // The setting is readable by the app.
   assert.equal(g.post({ action: 'hsConfig', ...ADMIN }).allowAnonymous, true);
 });
+
+test('H&S accident report: validated, flagged when late or major, emailed, and listed for admins only', () => {
+  const g = createSeededGas({ split: true });
+  const base = { type: 'accident', reportId: 'acc-report-1', eventDate: new Date(Date.now() - 3600000).toISOString(), location: 'Packing shed', site: 'Main farm',
+    people: 'Sam Wilson', who: 'Employee', what: 'Cut hand on a blade', severity: 'First aid', treatment: 'First aid', treatmentDetails: 'Plaster',
+    treatedBy: 'Bea', bodyMarks: [{ view: 'front', x: 70.4, y: 40 }, { view: 'sideways', x: 500, y: -4 }], immediateCauses: ['Fatigue', 'Made up'],
+    substandardActs: ['Not using supplied PPE'], immediateActions: 'Guard fitted' };
+  let r = g.post({ action: 'hsReport', ...COL, report: base });
+  assert.equal(r.ok, true, r.error);
+  assert.equal(r.number, 'AC-0001');
+  const d = JSON.parse(g.table('HsReports')[0].Details);
+  assert.equal(g.table('HsReports')[0].Status, 'Open');
+  assert.deepEqual(d.bodyMarks, [{ view: 'front', x: 70, y: 40 }, { view: 'front', x: 100, y: 0 }]);
+  assert.deepEqual(d.immediateCauses, ['Fatigue']);
+  assert.equal(d.late, false);
+  assert.equal(d.majorInjury, false);
+  assert.match(g.mail.sent[0].body, /2 mark\(s\) on the body diagram/);
+
+  r = g.post({ action: 'hsReport', ...COL, report: { ...base, reportId: 'acc-report-2', severity: 'Major injury', eventDate: new Date(Date.now() - 3 * 86400000).toISOString() } });
+  const d2 = JSON.parse(g.table('HsReports')[1].Details);
+  assert.equal(d2.late, true);
+  assert.equal(d2.majorInjury, true);
+  assert.match(g.post({ action: 'hsReport', ...COL, report: { ...base, reportId: 'acc-report-3', who: 'Alien' } }).error, /who was involved/);
+  assert.match(g.post({ action: 'hsReport', ...COL, report: { ...base, reportId: 'acc-report-3', anonymous: true } }).error, /no name are not allowed/);
+
+  assert.equal(g.post({ action: 'hsList', ...COL }).ok, false, 'users cannot list reports');
+  const list = g.post({ action: 'hsList', ...ADMIN, type: 'accident' });
+  assert.equal(list.reports.length, 2);
+  assert.equal(list.reports[0].details.severity !== undefined, true);
+});

@@ -57,6 +57,7 @@ function doPost(e) {
       case 'attention': return json_({ ok: true, issues: requireAdmin_(user) && dataQualityList_(), backup: backupStatus_() });
       case 'hsConfig': return json_({ ok: true, allowAnonymous: settingBool_('AllowAnonymousReports') });
       case 'hsReport': return json_(Object.assign({ ok: true }, hsReport_(user, body.report || {})));
+      case 'hsList': return json_({ ok: true, reports: hsList_(user, body) });
       case 'listUsers': return json_({ ok: true, users: requireOwner_(user) && readTable_('Users').map(adminUser_) });
       case 'saveUser': return json_(Object.assign({ ok: true }, saveUser_(user, body.user || {}, !!body.isNew)));
       default: throw new Error('Unknown action');
@@ -191,7 +192,18 @@ function visitorSignIn_(who, body) {
 const HS_TYPES = {
   'near-miss': { label: 'Near-miss report', prefix: 'NM', status: 'Reported', anonymousOk: true },
   'observation': { label: 'Safety observation', prefix: 'SO', status: 'Reported', anonymousOk: true },
-  'hazard': { label: 'New hazard report', prefix: 'HZ', status: 'Waiting for approval', anonymousOk: false }
+  'hazard': { label: 'New hazard report', prefix: 'HZ', status: 'Waiting for approval', anonymousOk: false },
+  'accident': { label: 'Accident / incident report', prefix: 'AC', status: 'Open', anonymousOk: false }
+};
+const HS_WHO = ['Employee', 'Casual worker', 'Contractor', 'Visitor', 'Other'];
+const HS_SEVERITY = ['No harm', 'First aid', 'Minor injury', 'Major injury'];
+const HS_TREATMENT = ['Nil', 'First aid', 'Medical attention', 'Emergency services'];
+const HS_BODY_VIEWS = ['front', 'back'];
+const HS_FACTORS = {
+  immediate: ['Inadequate guarding', 'Fatigue', 'Defective tools or equipment', 'Hazardous arrangements', 'Unsafe conditions',
+    'Unsafe design', 'Poor housekeeping', 'Environmental conditions'],
+  acts: ['Operating without authority', 'Overloading equipment', 'Disabling safety devices', 'Using unsafe equipment',
+    'Not using supplied PPE', 'Not using lockout or isolation', 'Unsafe positioning', 'Unsafe act, distraction or horseplay']
 };
 const HS_LIKELIHOOD = ['Rarely', 'Unlikely', 'Possible', 'Probable', 'Almost certain'];
 const HS_CONSEQUENCE = ['Insignificant', 'Minor', 'Moderate', 'Major', 'Catastrophic'];
@@ -241,6 +253,24 @@ function hsReport_(user, r) {
     if (!d.reasons.length) throw new Error('Tick how this is positive for safety.');
     d.toldPerson = r.toldPerson === true ? 'Yes' : 'No';
     summary = d.who;
+  } else if (r.type === 'accident') {
+    d.people = hsText_(r.people, 300, 'Say who was involved.', true);
+    d.who = HS_WHO[hsPick_(r.who, HS_WHO, 'Choose who was involved.') - 1];
+    d.site = hsText_(r.site, 100, '', false);
+    d.what = hsText_(r.what, 3000, 'Describe what happened.', true);
+    d.severity = HS_SEVERITY[hsPick_(r.severity, HS_SEVERITY, 'Choose how serious it was.') - 1];
+    d.treatment = HS_TREATMENT[hsPick_(r.treatment, HS_TREATMENT, 'Choose the treatment given.') - 1];
+    d.treatmentDetails = hsText_(r.treatmentDetails, 2000, '', false);
+    d.treatedBy = hsText_(r.treatedBy, 200, '', false);
+    d.bodyMarks = (Array.isArray(r.bodyMarks) ? r.bodyMarks : []).slice(0, 20).map(m => ({
+      view: HS_BODY_VIEWS.indexOf(m && m.view) === -1 ? 'front' : m.view,
+      x: Math.max(0, Math.min(100, Math.round(Number(m && m.x) || 0))), y: Math.max(0, Math.min(100, Math.round(Number(m && m.y) || 0))) }));
+    d.immediateCauses = (Array.isArray(r.immediateCauses) ? r.immediateCauses : []).filter(x => HS_FACTORS.immediate.indexOf(x) !== -1);
+    d.substandardActs = (Array.isArray(r.substandardActs) ? r.substandardActs : []).filter(x => HS_FACTORS.acts.indexOf(x) !== -1);
+    d.immediateActions = hsText_(r.immediateActions, 2000, '', false);
+    d.late = now.getTime() - when.getTime() > 24 * 3600000; // the policy says report within 24 hours
+    d.majorInjury = d.severity === 'Major injury'; // a formal investigation is required
+    summary = d.what;
   } else {
     d.description = hsText_(r.description, 2000, 'Describe the hazard.', true);
     d.whatCouldGoWrong = hsText_(r.whatCouldGoWrong, 2000, 'Say what could go wrong.', true);
@@ -281,13 +311,31 @@ function hsEmail_(type, rec, d, user) {
       'Status: ' + rec.Status, 'Reported by: ' + rec.ReportedBy,
       'Date of event: ' + Utilities.formatDate(new Date(rec.EventDate), tz_(), 'yyyy-MM-dd HH:mm:ss'),
       'Location: ' + rec.Location, ''];
-    Object.keys(d).forEach(k => lines.push(k + ': ' + (Array.isArray(d[k]) ? d[k].join(', ') : d[k])));
+    Object.keys(d).forEach(k => {
+      const v = d[k];
+      lines.push(k + ': ' + (k === 'bodyMarks' ? v.length + ' mark(s) on the body diagram: ' + v.map(m => m.view + ' ' + m.x + ',' + m.y).join('; ')
+        : Array.isArray(v) ? v.join(', ') : v));
+    });
     MailApp.sendEmail({ to: [...new Set(to)].join(','), subject: (environment_() === 'TEST' ? '[TEST] ' : '') + type.label + ' ' + rec.ReportNumber,
       body: lines.join('\n'), name: 'Nelson Lakes Hops app' });
     return true;
   } catch (e) {
     return false;
   }
+}
+
+/** Admins: the list of reports, newest first, optionally one type. Details come back as objects. */
+function hsList_(user, body) {
+  requireAdmin_(user);
+  const type = String(body.type || '');
+  const rows = readTable_('HsReports').filter(x => !type || x.ReportType === type).map(x => {
+    let d = {};
+    try { d = JSON.parse(x.Details || '{}'); } catch (e) { /* leave empty */ }
+    return { id: x.ReportID, type: x.ReportType, number: x.ReportNumber, status: x.Status, reportedAt: x.ReportedAt, eventDate: x.EventDate,
+      location: x.Location, reportedBy: x.ReportedBy, summary: x.Summary, details: d };
+  });
+  rows.sort((a, b) => String(b.reportedAt) < String(a.reportedAt) ? -1 : 1);
+  return rows.slice(0, 300);
 }
 
 function slug_(text) {

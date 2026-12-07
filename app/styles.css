@@ -447,3 +447,18 @@ table.timeline td:first-child, table.timeline th:first-child { text-align: left;
 .rating-badge.green { background: #cfeccf; color: #14501a; }
 .rating-badge.amber { background: #ffe2a8; color: #6b4300; }
 .rating-badge.red { background: #f7b7b7; color: #7a0c0c; }
+
+/* Accident form, reports list and print view */
+.body-pair { display: flex; gap: 1rem; justify-content: center; }
+.body-pair figure { margin: 0; text-align: center; }
+.body-svg { width: 130px; height: 260px; background: #fff; border: 1px solid #ccc; border-radius: 8px; touch-action: manipulation; }
+.report-list { display: grid; gap: .6rem; }
+.report-row { display: block; padding: .75rem; border: 1px solid #d5d5d5; border-radius: 10px; color: inherit; text-decoration: none; background: #fff; }
+.pill.late { background: #f7b7b7; color: #7a0c0c; margin-left: .3rem; }
+.print-table { width: 100%; border-collapse: collapse; }
+.print-table th, .print-table td { border: 1px solid #bbb; padding: .4rem .5rem; text-align: left; vertical-align: top; }
+.print-table th { width: 32%; background: #f4f4f4; }
+@media print {
+  header, nav, #toast, .no-print, #backBtn, .update-banner { display: none !important; }
+  .print-sheet { box-shadow: none; border: 0; max-width: none; }
+}
