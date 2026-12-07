@@ -34,8 +34,10 @@ buttons and "Videos" button on his H&S menu sketch.
 | Stress and Fatigue Policy | 07/03/23 | 4 |
 
 The Food Safety Policy also refers to a *Food Safety Manual*. That makes **14, matching the 14 Policies buttons** on Jason's menu sketch. The
-Stress and Fatigue pictures showed page 1 twice and page 4, not pages 2 and 3, so
-the real files are needed rather than copying from pictures.
+Stress and Fatigue Policy has pages numbered 1, 2 and 4: the text runs straight on
+from the end of page 2 (lifestyle factors of fatigue) to the start of page 4 (signs
+of fatigue), so nothing is missing. The Word file's page numbering skips 3, which
+is worth fixing in the source file.
 The newest policy (Hunting and Trapping) is dated 24/06/26, so versions and dates
 will change over time and the list needs to show them.
 
@@ -112,7 +114,7 @@ roles. The policy text is shown as written.
 
 ## Questions
 
-1. The **Word or PDF files for all 14** (the names are now known). Which are S.O.P's rather than policies?
+1. The **Word or PDF files for all 14** (the names are now known). The files are still better than copying from pictures. Which are S.O.P's rather than policies?
 2. **Offline:** do workers need to read policies with no signal?
 3. **Acknowledgement:** should the app record that a worker has **read** a policy
    (name and date), for example during induction? It's a common audit
