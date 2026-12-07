@@ -135,6 +135,14 @@ later). Cells are coloured red, amber or green.
 - The first rule from the earlier small picture, that a "6" was sometimes green, was
   a misreading.
 
+**All 36 hazards are now copied** into [data/hazard-register-seed.csv](data/hazard-register-seed.csv),
+ready to import once (ID, hazard, outcome, likelihood and consequence with and
+without controls, the ratings and colours, the controls, and the last-update and
+review dates as `yyyy-mm-dd`). The ratings in the file are worked out from
+likelihood × consequence and match every rating visible in the pictures. The
+colour rule fits all 36 rows. I corrected three obvious typos from the original
+(roads, separately, exclusion). New hazards continue from ID 37.
+
 How the app would use it:
 - **Import** the existing hazards once, so the register starts full.
 - The Hazard Register screen (also shown to visitors) lists them with the coloured
@@ -147,9 +155,7 @@ How the app would use it:
 
 ## 9. Questions still open
 
-1. **The rest of the risk register** (hazards 12 to 36 at this larger size, or the
-   original Excel file) to import the full list. Hazards 1 to 11 are readable now.
-   Is a rating of **5** amber (my suggestion) or green?
+1. Is a rating of **5** amber (my suggestion) or green? (None appears in the register.)
 2. The **14 policy names and files**, and which are S.O.P's.
 3. **Body diagram and contact numbers** on the accident form: both wanted on the
    tablet?
