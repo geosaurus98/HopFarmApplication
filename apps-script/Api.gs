@@ -49,6 +49,7 @@ function doPost(e) {
       case 'pull': return json_(Object.assign({ ok: true }, pull_(user, body.since)));
       case 'push': return json_(Object.assign({ ok: true }, push_(who, body.ops || [])));
       case 'uploadPhoto': return json_(Object.assign({ ok: true }, uploadPhoto_(user, body)));
+      case 'getPhoto': return json_(Object.assign({ ok: true }, getPhoto_(body.url)));
       case 'leaves': return json_({ ok: true, leaves: leavesForSample_(body.sampleId) });
       case 'export': return json_(Object.assign({ ok: true }, export_(user, body)));
       case 'dataQuality': return json_({ ok: true, issues: requireAdmin_(user) && dataQualityIssues_() });
@@ -617,6 +618,22 @@ function uploadPhoto_(user, body) {
   const file = folder.createFile(Utilities.newBlob(Utilities.base64Decode(m[2]), m[1], name));
   file.setDescription('Uploaded by ' + user.UserEmail + (body.label ? ' — ' + body.label : ''));
   return { url: file.getUrl() };
+}
+
+/** The picture behind a stored photo link, as a data URL, so the app can show it without a Google sign-in. Only our own photo folders. */
+function getPhoto_(url) {
+  const m = /^https:\/\/drive\.google\.com\/file\/d\/([A-Za-z0-9_-]+)\//.exec(String(url || ''));
+  if (!m) throw new Error('That is not a photo from this app.');
+  let file;
+  try { file = DriveApp.getFileById(m[1]); } catch (e) { throw new Error('That photo could not be found.'); }
+  const parents = file.getParents();
+  const parent = parents.hasNext() ? parents.next().getId() : '';
+  const ours = ['Samples', 'Leaves', 'Plant Health'].some(sub => photoFolder_(sub).getId() === parent);
+  if (!ours) throw new Error('That is not a photo from this app.');
+  const blob = file.getBlob();
+  const type = String(blob.getContentType());
+  if (!/^image\/(jpeg|png|webp)$/.test(type)) throw new Error('That is not a photo.');
+  return { dataUrl: 'data:' + type + ';base64,' + Utilities.base64Encode(blob.getBytes()) };
 }
 
 function photoFolder_(sub) {

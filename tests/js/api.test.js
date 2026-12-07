@@ -216,7 +216,7 @@ test('full analysis workflow, completion below target, export one row per leaf',
   push(g, COL, [newSample('sample-0001')]);
   const ops = [{ table: 'Samples', id: 'sample-0001', patch: { Status: 'Analysis In Progress', AnalysisStartedAt: '2026-11-04T00:00:00Z', AnalysisStartedBy: 'lab@farm.nz' } }];
   for (let n = 1; n <= 3; n++) ops.push(newLeaf(`leaf-0000${n}`, 'sample-0001', n, counts(n, 1, 2, 0, n === 3 ? 1 : 0)));
-  ops.push({ table: 'Samples', id: 'sample-0001', patch: { Status: 'Analysis Complete', AnalysisCompletedAt: '2026-11-04T02:00:00Z', CompletedBy: 'lab@farm.nz', ActualLeafCount: 3, EarlyCompletionReason: 'Damaged leaves' } });
+  ops.push({ table: 'Samples', id: 'sample-0001', patch: { Status: 'Analysis Complete', AnalysisCompletedAt: new Date(Date.now() - 86400000).toISOString(), CompletedBy: 'lab@farm.nz', ActualLeafCount: 3, EarlyCompletionReason: 'Damaged leaves' } });
   const res = push(g, LAB, ops);
   assert.ok(res.results.every((r) => r.ok), JSON.stringify(res.results));
   const [s] = g.table('Samples');
@@ -325,9 +325,16 @@ test('photo upload is idempotent and only accepts images', () => {
   const dataUrl = `data:image/jpeg;base64,${Buffer.from('fakejpeg').toString('base64')}`;
   const a = g.post({ action: 'uploadPhoto', ...COL, photoId: 'photo-0001', dataUrl, kind: 'sample' });
   const b = g.post({ action: 'uploadPhoto', ...COL, photoId: 'photo-0001', dataUrl, kind: 'sample' });
-  assert.equal(a.url, 'https://drive.example/photo-0001.jpg');
+  assert.equal(a.url, 'https://drive.google.com/file/d/file-photo-0001-jpg/view');
   assert.equal(b.url, a.url);
   assert.equal(g.files.length, 1);
+  // Viewing: the app asks the server for the picture, so nobody needs a Google account.
+  const got = g.post({ action: 'getPhoto', ...COL, url: a.url });
+  assert.equal(got.ok, true, JSON.stringify(got));
+  assert.equal(got.dataUrl, dataUrl);
+  assert.equal(g.post({ action: 'getPhoto', ...COL, url: 'https://drive.google.com/file/d/not-ours/view' }).ok, false);
+  assert.equal(g.post({ action: 'getPhoto', ...COL, url: 'https://example.com/x.jpg' }).ok, false);
+  assert.equal(g.post({ action: 'getPhoto', url: a.url }).ok, false, 'sign-in needed');
   assert.equal(g.post({ action: 'uploadPhoto', ...COL, photoId: 'photo-0002', dataUrl: 'data:text/html;base64,AAAA' }).ok, false);
 });
 

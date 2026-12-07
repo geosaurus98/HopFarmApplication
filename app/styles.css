@@ -403,3 +403,12 @@ table.timeline td:first-child, table.timeline th:first-child { text-align: left;
 .latest-checks td.leaf-fill.light { color: #2b2b00; }
 /* Latest checks: every column centred */
 .latest-checks th, .latest-checks td, .latest-checks td.num { text-align: center; }
+
+/* Photos: tap to enlarge */
+.thumb-btn { border: 0; padding: 0; background: none; cursor: zoom-in; line-height: 0; }
+.thumb-loading .thumb { display: inline-flex; align-items: center; justify-content: center; background: #eee; font-size: 1.6rem; }
+.photo-icon { border: 0; background: none; font-size: 1.3rem; min-height: 0; padding: .1rem .4rem; cursor: pointer; }
+.lightbox { border: 0; padding: 0; background: rgba(0,0,0,.92); width: 100vw; height: 100vh; max-width: none; max-height: none; }
+.lightbox[open] { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1rem; }
+.lightbox img { max-width: 96vw; max-height: 82vh; object-fit: contain; }
+.error-box { background: #fbe3e1; color: #7a1b14; border-left: 5px solid #c62828; padding: .6rem .9rem; border-radius: 8px; margin: .5rem 0 1rem; font-weight: 600; }
