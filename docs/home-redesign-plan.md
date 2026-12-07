@@ -188,6 +188,7 @@ A **Settings** tab, edited by the Owner (in the sheet first, in the app later).
 | H&S people emailed | admin@nelsonlakeshops.nz, Jason, Richard |
 | Hazard approvers | Admin, Jason and Richard (any one approves) |
 | Timesheet lists | Tasks, blocks and places, leave types |
+| Policies list | Title, group, version, date, link ([policies-plan.md](policies-plan.md)) |
 | Fortnight start date, edit cut-off | Time Sheets |
 | Public holidays | Leave and Time Sheets |
 

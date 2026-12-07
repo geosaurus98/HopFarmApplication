@@ -156,7 +156,7 @@ How the app would use it:
 ## 9. Questions still open
 
 1. Is a rating of **5** amber (my suggestion) or green? (None appears in the register.)
-2. The **14 policy names and files**, and which are S.O.P's.
+2. The **14 policy names and files**, and which are S.O.P's. Two samples have arrived; see [policies-plan.md](policies-plan.md).
 3. **Body diagram and contact numbers** on the accident form: both wanted on the
    tablet?
 4. Is the **WorkSafe "notifiable" question** just a Yes/No for the Admin, or should the
