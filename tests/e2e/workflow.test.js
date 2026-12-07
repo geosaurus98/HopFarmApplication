@@ -106,7 +106,7 @@ test('shared tablet: collect offline, analyse leaf by leaf, complete, admin repo
 
     await page.click('button:has-text("Record another sample")');
     await page.click('#saveSample'); // empty form -> validation
-    await page.waitForSelector('text=Enter the number written on the sample bag.');
+    await page.waitForSelector('text=Enter the Bag ID written on the sample bag.');
     await page.fill('#SampleNumber', '1043');
     await page.selectOption('#BlockVarietyID', 'H1-SOUTHERNCROSS');
     assert.equal(await page.textContent('#targetLeaves'), '50');

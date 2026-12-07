@@ -331,8 +331,9 @@ function applyFormatsAndValidation_() {
   columnRange_(samples, 'Status').setDataValidation(statusList);
   columnRange_(samples, 'CollectionDate').setNumberFormat('yyyy-mm-dd');
   columnRange_(samples, 'AreaHaAtCollection').setNumberFormat('0.00');
-  ['TargetLeafCount', 'ActualLeafCount', 'SampleNumber'].forEach(h =>
+  ['TargetLeafCount', 'ActualLeafCount'].forEach(h =>
     columnRange_(samples, h).setNumberFormat('0'));
+  columnRange_(samples, 'SampleNumber').setNumberFormat('@'); // Bag ID: text allowed
   ['AnalysisStartedAt', 'AnalysisCompletedAt', 'CreatedAt', 'UpdatedAt'].forEach(h =>
     columnRange_(samples, h).setNumberFormat('yyyy-mm-dd hh:mm:ss'));
 
@@ -620,7 +621,7 @@ function leafExportRows_(filter) {
     .sort((a, b) => {
       const sa = samples[a.SampleID], sb = samples[b.SampleID];
       return isoDate_(sa.CollectionDate).localeCompare(isoDate_(sb.CollectionDate)) ||
-        (Number(sa.SampleNumber) - Number(sb.SampleNumber)) ||
+        compareBags_(sa.SampleNumber, sb.SampleNumber) ||
         String(a.SampleID).localeCompare(String(b.SampleID)) ||
         (Number(a.LeafNumber) - Number(b.LeafNumber));
     })
@@ -645,7 +646,7 @@ function sampleSummaryRows_(filter) {
   return readTable_('Samples')
     .filter(s => s.Status !== STATUS.CANCELLED && matchesFilter_(s, filter))
     .sort((a, b) => isoDate_(a.CollectionDate).localeCompare(isoDate_(b.CollectionDate)) ||
-      (Number(a.SampleNumber) - Number(b.SampleNumber)))
+      compareBags_(a.SampleNumber, b.SampleNumber))
     .map(s => {
       const leaves = leavesBySample[s.SampleID] || [];
       const n = leaves.length;
@@ -811,8 +812,8 @@ function dataQualityList_() {
     }
     if (s.Status === STATUS.AWAITING && n > 0) add('WARN', 'Samples', s.SampleID, label, 'Has leaf records but status is still Awaiting Analysis', s.SampleID);
     if (s.Status !== STATUS.CANCELLED) {
-      const key = s.Season + '|' + s.SampleNumber;
-      if (seen[key]) add('WARN', 'Samples', s.SampleID, label, 'Bag number also used by another sample in season ' + s.Season, s.SampleID);
+      const key = s.Season + '|' + String(s.SampleNumber).trim().toLowerCase();
+      if (seen[key]) add('WARN', 'Samples', s.SampleID, label, 'Bag ID also used by another sample in season ' + s.Season, s.SampleID);
       else seen[key] = s.SampleID;
     }
   });
@@ -1234,4 +1235,9 @@ function linkCopiedSheets_(setupUrl, plantUrl) {
   setupHopFarmWorkbook();
   return connectionsSummary_() + '\n\nNext:\n1. Deploy → New deployment → Web app (Execute as: Me, Who has access: Anyone).\n' +
     '2. Send the /exec address so the app can be switched over.\n3. Hop Farm → Turn on weekly backup.';
+}
+
+/** Orders Bag IDs the way people expect: 2 before 10, A2 before A10. */
+function compareBags_(a, b) {
+  return String(a).localeCompare(String(b), undefined, { numeric: true, sensitivity: 'base' });
 }

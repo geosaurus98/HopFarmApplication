@@ -710,7 +710,7 @@ async function viewSampleForm(id) {
       h('a', { class: 'btn primary', href: '#/sync' }, 'Go to Sync')));
   }
 
-  const bag = h('input', { id: 'SampleNumber', type: 'number', inputmode: 'numeric', min: '1', step: '1', value: existing?.SampleNumber ?? '', class: 'big-input', autofocus: !existing });
+  const bag = h('input', { id: 'SampleNumber', type: 'text', maxlength: String(L.BAG_ID_MAX), autocapitalize: 'characters', autocomplete: 'off', value: existing?.SampleNumber ?? '', class: 'big-input', autofocus: !existing });
   const blockSel = h('select', { id: 'BlockVarietyID', class: 'big-input', disabled: blockLocked },
     h('option', { value: '' }, '— choose block and variety —'),
     blocks.map((b) => h('option', { value: b.BlockVarietyID, selected: b.BlockVarietyID === existing?.BlockVarietyID },
@@ -743,7 +743,7 @@ async function viewSampleForm(id) {
     const dups = L.duplicateBags({ SampleID: existing?.SampleID, SampleNumber: bag.value, CollectionDate: date.value }, samples);
     dupBox.hidden = !(bag.value && dups.length);
     dupBox.textContent = dups.length
-      ? `Bag ${bag.value} has already been used this season (${dups.map((d) => `${d.Block} - ${d.Variety}, ${fmtDate(d.CollectionDate)}`).join('; ')}). Each bag needs its own number. The next free number is ${L.nextFreeBag(date.value, samples)}.`
+      ? `Bag ${bag.value} has already been used this season (${dups.map((d) => `${d.Block} - ${d.Variety}, ${fmtDate(d.CollectionDate)}`).join('; ')}). Each bag needs its own ID.${/^\d+$/.test(bag.value.trim()) ? ` The next free number is ${L.nextFreeBag(date.value, samples)}.` : ''}`
       : '';
   }
 
@@ -768,14 +768,14 @@ async function viewSampleForm(id) {
     form.querySelectorAll('.field').forEach((f) => f.classList.toggle('has-error', !!f.querySelector('.error')?.textContent));
     if (!errors.SampleNumber && (!existing || String(existing.SampleNumber) !== String(draft.SampleNumber))
       && L.duplicateBags({ SampleID: existing?.SampleID, SampleNumber: draft.SampleNumber, CollectionDate: draft.CollectionDate }, samples).length) {
-      errors.SampleNumber = `Bag ${draft.SampleNumber} is already used this season. The next free number is ${L.nextFreeBag(draft.CollectionDate, samples)}.`;
+      errors.SampleNumber = `Bag ${draft.SampleNumber} is already used this season.${/^\d+$/.test(String(draft.SampleNumber).trim()) ? ` The next free number is ${L.nextFreeBag(draft.CollectionDate, samples)}.` : ''}`;
     }
     form.querySelectorAll('[data-error-for]').forEach((el) => { el.textContent = errors[el.dataset.errorFor] || ''; });
     form.querySelectorAll('.field').forEach((f) => f.classList.toggle('has-error', !!f.querySelector('.error')?.textContent));
     if (Object.keys(errors).length) { toast('Please fix the highlighted fields.', 'bad'); return; }
 
     const values = {
-      SampleNumber: Number(draft.SampleNumber),
+      SampleNumber: L.normaliseBagId(draft.SampleNumber),
       CollectionDate: draft.CollectionDate,
       SampleComments: comments.value.trim(),
       SamplePhoto1: photo1.value,
@@ -818,7 +818,7 @@ async function viewSampleForm(id) {
   mount(form,
     h('div', { class: 'grid-2' },
       h('div', {},
-        field('Bag number', bag, { hint: 'The number written on the sample bag.' }),
+        field('Bag ID', bag, { hint: 'The ID written on the sample bag. Letters and numbers, up to 16 characters.' }),
         dupBox,
         field('Block and variety', blockSel, { hint: blockLocked ? 'Locked because analysis has started.' : '' }),
         field('Collection date', date),
@@ -880,7 +880,7 @@ async function viewSampleList(tab) {
       (!f.block || `${s.Block} - ${s.Variety}` === f.block) && (!f.status || s.Status === f.status) &&
       (!q || [s.SampleNumber, s.Block, s.Variety, `${s.Block} - ${s.Variety}`, nameOf(s.CollectorEmail), s.CollectionDate, fmtDate(s.CollectionDate), s.Status]
         .some((v) => String(v ?? '').toLowerCase().includes(q))))
-      .sort((a, b) => (cfg.asc ? 1 : -1) * (String(a.CollectionDate).localeCompare(String(b.CollectionDate)) || Number(a.SampleNumber) - Number(b.SampleNumber)));
+      .sort((a, b) => (cfg.asc ? 1 : -1) * (String(a.CollectionDate).localeCompare(String(b.CollectionDate)) || L.compareBags(a.SampleNumber, b.SampleNumber)));
     countEl.textContent = `${rows.length} sample${rows.length === 1 ? '' : 's'}`;
     const shown = rows.slice(0, limit);
     const counts = await Promise.all(shown.map((s) => db.countBy('leaves', 'SampleID', s.SampleID)));
@@ -903,7 +903,7 @@ async function viewSampleList(tab) {
     h('div', { class: 'page-head' }, h('h1', {}, cfg.title),
       tab === 'mine' ? h('a', { class: 'btn primary', href: '#/new' }, '+ New sample') : null),
     h('div', { class: 'filters' },
-      h('input', { type: 'search', placeholder: 'Search bag number, block, variety, collector, date…', value: f.q, oninput: (e) => { f.q = e.target.value; refresh(); } }),
+      h('input', { type: 'search', placeholder: 'Search Bag ID, block, variety, collector, date…', value: f.q, oninput: (e) => { f.q = e.target.value; refresh(); } }),
       sel('season', 'All seasons', seasons),
       sel('block', 'All blocks', blocks),
       statuses.length > 1 ? sel('status', 'All statuses', statuses) : null),

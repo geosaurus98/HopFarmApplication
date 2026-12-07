@@ -539,10 +539,10 @@ function authorizeLeaf_(user, before, patch, samples) {
 }
 
 function finaliseSample_(rec, before, patch, blocks, user) {
-  if (!rec.SampleNumber || !(Number(rec.SampleNumber) > 0) || Number(rec.SampleNumber) !== Math.floor(Number(rec.SampleNumber))) {
-    throw new Error('Bag number must be a whole number above zero.');
-  }
-  rec.SampleNumber = Number(rec.SampleNumber);
+  const bagId = String(rec.SampleNumber === null || rec.SampleNumber === undefined ? '' : rec.SampleNumber).trim().replace(/\s+/g, ' ');
+  if (!bagId) throw new Error('Bag ID is required.');
+  if (bagId.length > 16) throw new Error('Bag ID can be at most 16 characters.');
+  rec.SampleNumber = /^[1-9]\d{0,14}$/.test(bagId) ? Number(bagId) : bagId; // whole numbers stay numbers
   if (!(rec.CollectionDate instanceof Date)) throw new Error('Collection date is required.');
   if (!rec.CollectorEmail) rec.CollectorEmail = user.UserEmail;
   rec.Season = seasonOf(isoDate_(rec.CollectionDate));
