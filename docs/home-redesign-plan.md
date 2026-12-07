@@ -184,6 +184,8 @@ A **Settings** tab, edited by the Owner (in the sheet first, in the app later).
 | Export email addresses | Weekly exports (menu item already built; defaults to be changed to `.nz`) |
 | H&S report addresses | admin@nelsonlakeshops.nz, with Jason and Richard as notice |
 | Email the person who reported | Off for now |
+| Allow anonymous reports | Near-miss and observation forms (true or false) |
+| H&S people emailed | admin@nelsonlakeshops.nz, Jason, Richard |
 | Hazard approvers | Admin, Jason and Richard (any one approves) |
 | Timesheet lists | Tasks, blocks and places, leave types |
 | Fortnight start date, edit cut-off | Time Sheets |

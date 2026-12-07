@@ -74,7 +74,7 @@ What that changes:
 
 ## Questions still open
 
-1. Does the person get an email when it's decided (where they have an address)?
+1. ~~Does the person get an email when it's decided?~~ **Skip for now** (Jason: keep it simple). They see the status under *My leave*. A badge on the Leave button for pending or decided leave can be added later if wanted.
 2. Does the owner get an email when someone **withdraws** an approved request?
 3. Should past-dated requests (sick days already taken) need approval, or are
    they just recorded?

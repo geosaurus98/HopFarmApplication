@@ -10,7 +10,7 @@ sheet) and his answers of Dec 2026.
 | Approval | **Not in the app.** The Google Sheet data is pulled into Excel and the timecards are done there. A "can approve" column can be added later if wanted. |
 | Saving | Each day goes in **as it's saved**. There is no "submit fortnight" button. |
 | Editing | Days stay editable; **edits are flagged** so whoever uses the data in Excel can see them. |
-| Cut-off | Editable until **midnight Sunday** (end of the fortnight), or possibly 8am Monday (to confirm). After that a change is a **request**, with a reason. |
+| Cut-off | Editable until **8am Monday** after the fortnight ends. After that a change is a **request**, with a reason. |
 | Back-filling | Any day of the current fortnight can be filled in. For a **past** fortnight: fill in a normal timecard plus a **reason it was missed**. |
 | Long and odd shifts | Shifts such as 7am–6pm and **7pm–4am** (past midnight) and **split shifts** (e.g. 5 hours in the morning, 5 in the evening) must be possible. |
 | Fortnight | 14 days, starting Monday (the first start date is set after testing). |
@@ -53,42 +53,53 @@ sheet) and his answers of Dec 2026.
 
 | When | What happens |
 |---|---|
-| Before the cut-off (end of the fortnight) | The person can add, edit and fix any day. Every edit after the first save is **flagged** (edited, when, how many times) and the before and after are written to the AuditLog. |
+| Before the cut-off (8am Monday after the fortnight) | The person can add, edit and fix any day. An edit is **flagged** only if it's made on a **different day** from when the entry was first saved (fixing it the same day isn't flagged). The flag says edited, when and how many times, and the before and after are written to the AuditLog. |
 | After the cut-off | The person fills in the normal timecard and a **reason**. The day is marked **Late entry** or **Change requested** with the reason, the original values kept, and it appears in Needs Attention. Someone then accepts or ignores it **in Excel**, since approval isn't in the app. |
 
 ## 5. Data (for the Google Sheet and Excel)
 
-Designed so Excel can read it straight in (for example Power Query on the
-published sheet), one flat table per tab with no merged cells.
+One flat table per tab with no merged cells, so Excel can read it directly.
 
 - **Timesheets**: one row per person per day. Person, date, leave type, leave
-  days (0.5 or 1), shift 1 start/finish/break, shift 2 start/finish/break, worked
-  hours, allocated hours, warning text, **flags** (edited, edit count, last edited,
-  late entry, reason), created and updated times.
+  days (0.5 or 1), worked hours, allocated hours, warning text, **flags** (edited,
+  edit count, last edited, late entry, reason), created and updated times.
+- **TimesheetShifts**: one row per **shift**. Person, date, shift number, start,
+  finish, break, hours. Because shifts are separate rows rather than fixed
+  columns, a **third (or fourth) shift costs nothing extra**: the screen just lets
+  people add another one. Two is the normal case.
 - **TimesheetTasks**: one row per task line. Person, date, line number, task,
   block, time.
 - **AuditLog** (existing): before → after of every edit.
 
-The fortnight start date, the cut-off time and the lists live in a **Settings**
-tab the owner can change. Timesheet data is private to the person and to admins
-and owners.
+The fortnight start date, the cut-off (8am Monday) and the lists live in a
+**Settings** tab the owner can change. Timesheet data is private to the person and
+to admins and owners.
 
-## 6. Questions still open
+## 6. Getting the data into Excel
 
-1. **Cut-off:** midnight Sunday, or 8am Monday?
-2. **Flagging edits:** should *every* edit after the first save be flagged, or
-   only edits made after the day it was first saved (so fixing a typo that evening
-   isn't flagged)? I'd suggest not flagging edits on the same day.
-3. **Split shifts:** are two shifts a day enough, or can there be three or more?
-4. **How will Excel read the data?** Power Query pointing at the sheet, a file
-   emailed on each save, or a weekly export? That decides how the CSV email works.
-5. **When is the CSV emailed?** Each time a day is saved (a lot of emails), or one
-   per person at the end of the fortnight (needs a trigger, though you didn't want
-   a submit button)? I'd suggest a **weekly or end-of-fortnight automatic CSV** of
-   everyone, rather than an email per save.
-6. **Who can see everyone's timesheets in the app?** Admins and owners, or only
-   the owner?
-7. **Public holidays worked, and night shifts:** does anything in the app need to
-   mark these, or does payroll sort it out in Excel?
-8. **Leave on a timesheet day:** whole or half days (half days are allowed), with
-   the leave type from the list?
+Not decided yet. The options Jason listed, with how they fit this app:
+
+| Method | Fits? |
+|---|---|
+| **Power Query (CSV)** | **Recommended to start.** Excel refreshes from a web address. One way (sheet to Excel) is exactly what's needed, as the timecards are done in Excel. Easy. |
+| Google Sheets API + VBA, Power Automate, Python | Only worth it if Excel needs to **write back** to the sheet. Not needed to begin with. |
+| Apps Script + API | Already how the app works, so this is the natural way to give Excel a private CSV address. |
+| Custom backend | Far more than needed. |
+
+My suggestion: a **CSV address served by the existing Apps Script** with a long
+secret key in the address, one for each table, which Power Query reads. It avoids
+publishing the whole sheet on the web and needs no extra service. Excel would
+refresh it on demand or on a schedule. The data is still in the Google Sheet, so
+nothing is lost if Excel changes. An emailed CSV can be added later if wanted.
+
+## 7. Questions still open
+
+1. **How Excel will read it** (section 6). Is a Power Query address OK for whoever
+   does the timecards, and do they use Excel for Windows or the web version (Power
+   Query is much better in Windows)?
+2. **Who can see everyone's timesheets in the app:** Admins and Owners, or only the
+   Owner?
+3. **Public holidays worked and night shifts:** does the app need to mark these, or
+   does payroll sort it out in Excel?
+4. **Leave on a timesheet day:** a half day of leave plus a half day of work should
+   be possible. Confirm.

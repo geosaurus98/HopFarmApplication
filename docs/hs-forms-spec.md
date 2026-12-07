@@ -89,17 +89,59 @@ What that changes:
 - The people who are emailed are **settings** (the main address, Jason, Richard,
   and the "email the reporter" switch), not fixed in the code.
 
-## 7. Questions still open
+## 7. More answers (Dec 2026)
 
-1. Is the near-miss button the **short card** and the accident button the **long
-   two-page report**?
-2. Who fills in page 2 of an accident and signs it off: any Admin or Owner, or
-   named people (Jason, Richard, the general manager)?
-3. Hazard rating: which likelihood and consequence combinations are red, amber
-   and green? (I need the risk pages at a readable size.)
-4. Can near-miss and observation reports be sent **anonymously**?
-5. Report numbers: one running count per form type, or restart each year?
-6. Contact numbers and the body diagram: both wanted on the tablet?
-7. Observation forms say "give to Admin/Jason/Richard/Ewan": who is emailed for
-   a safety observation or a near miss (as opposed to an accident)?
-8. The 14 policy names and files, and which are S.O.P's (still outstanding).
+- **Near-miss button = the short card; Accident button = the long two-page report.** Confirmed.
+- **Emails go to admin@nelsonlakeshops.nz, Jason and Richard** (all three, for every
+  report type).
+- **Accident page 2** is completed and signed off by an **Admin or Owner**.
+- **Anonymous reports:** allowed for the near-miss and observation forms, as a
+  **setting** (`AllowAnonymousReports`, true or false) the owner can switch.
+- **Report numbers run on** for ever for each form type (no yearly restart).
+- **A new hazard goes on the register only after an Admin signs it off.** Jason
+  and Richard are told by email; the sign-off is by an Admin or Owner.
+
+## 8. The Hazard Register (from Jason's risk register pages)
+
+The register is a table of about **36 hazards** (manual handling, slips, trips and
+falls, traffic and vehicles, diesel and petrol, sharp edges, working at height,
+noise, forklifts, bale press, machinery, hop pollen, LPG, conveyors, falling bales,
+sun, kiln work, anchor wires, tractor hydraulics, agrichemicals, dry hops, running
+water, other contractors, wire work, driving, fatigue, livestock, weather,
+lightning, spraying, refuelling, irrigation work, welding, long dry grass, tractor
+rollaway, headlands and turning).
+
+Each row has: **Hazard ID**, **description**, **potential outcome**, **likelihood**
+and **consequence** (1 to 5) giving a **risk rating with no controls**, the **control
+measures** (procedures, signage, PPE), then likelihood, consequence and **risk
+rating with controls in place**, **last update** and **next review** (about a year
+later). Cells are coloured red, amber or green.
+
+What I can and can't read from the pictures:
+- The **rating is likelihood × consequence** (6, 8, 9, 10, 12, 15, 16, 20 and so on).
+- **Red** appears for the uncontrolled ratings of 10 and above; **amber** for 9 on
+  uncontrolled hazards; and the controlled ratings are green or amber.
+- I **can't tell the exact colour rule** from the screenshots: for example a controlled
+  "6" shows as green on some rows and amber on others, so it may be a likelihood and
+  consequence table rather than the product alone. I need the **original Excel file**
+  (the colour rules are stored in it) to copy the rule exactly.
+
+How the app would use it:
+- **Import** the existing hazards once, so the register starts full.
+- The Hazard Register screen (also shown to visitors) lists them with the coloured
+  ratings; tap one to see the controls. It's read only.
+- A **new hazard** (New Hazard Form) records likelihood and consequence with no
+  controls, plus what could go wrong and the suggested controls. An Admin reviews
+  it, sets the controlled rating, and signs it off onto the register with a new ID.
+- **Next review dates** feed **Needs Attention**, so a hazard overdue for review is
+  flagged. The dates in the sample (7/08/24, next 7/08/25) are already past.
+
+## 9. Questions still open
+
+1. **The original risk register Excel file**, for the exact red, amber and green rule
+   and the full hazard list to import.
+2. The **14 policy names and files**, and which are S.O.P's.
+3. **Body diagram and contact numbers** on the accident form: both wanted on the
+   tablet?
+4. Is the **WorkSafe "notifiable" question** just a Yes/No for the Admin, or should the
+   app show the WorkSafe phone number and website when Yes is ticked?
