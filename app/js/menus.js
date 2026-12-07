@@ -5,6 +5,7 @@ import * as db from './db.js';
 import * as L from './logic.js';
 import { api, OfflineError } from './sync.js';
 import { h, mount, toast, field } from './ui.js';
+import { viewHazardRegister, viewVisitorRegister } from './register.js';
 import { viewHsForm, viewHsReports, viewHsReport, FORM_OF_PATH, flushHsReports } from './hs.js';
 
 let ctx; // shared helpers from app.js: { main, go, session }
@@ -36,6 +37,7 @@ const bigTile = (href, label, cls, extra = {}) => h('a', { class: `tile big-tile
 
 export const menuRoutes = [
   [/^#\/hs$/, viewHs],
+  [/^#\/hs\/hazard-register$/, viewHazardRegister],
   [/^#\/hs\/reports$/, viewHsReports],
   [/^#\/hs\/report\/([\w-]+)$/, viewHsReport],
   [/^#\/hs\/([\w-]+)$/, viewHsPage],
@@ -183,5 +185,5 @@ function viewVisitorMenu() {
 
 function viewVisitorHazards() {
   if (!visitorName) return ctx.go('#/visitor');
-  comingSoon('Hazard Register');
+  return viewVisitorRegister();
 }

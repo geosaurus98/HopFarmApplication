@@ -1133,3 +1133,54 @@ test('Bag ID accepts text up to 16 characters, is required, and whole numbers st
   const ids = g.table('Samples').map((s) => s.SampleNumber);
   assert.deepEqual(ids.slice(0, 2), ['AB-12 x', 1050]);
 });
+
+test('Hazard Register: seeded with the 36 hazards, readable by users and visitors, new hazards approved or declined by admins', () => {
+  const g = createSeededGas({ split: true });
+  g.gs.setupHopFarmWorkbook();
+  assert.equal(g.table('Hazards').length, 36);
+  g.gs.setupHopFarmWorkbook();
+  assert.equal(g.table('Hazards').length, 36, 'seeding never repeats');
+  const device = (() => { const r = g.post({ action: 'registerDevice', ...ADMIN, deviceName: 'Gate tablet' }); return { id: r.device.id, token: r.device.token }; })();
+
+  // A visitor's tablet (no person signed in) and a signed-in user can read; nobody else.
+  const asVisitor = g.post({ action: 'hazards', device });
+  assert.equal(asVisitor.ok, true, asVisitor.error);
+  assert.equal(asVisitor.hazards.length, 36);
+  assert.equal(g.post({ action: 'hazards', ...COL }).hazards.length, 36);
+  assert.equal(g.post({ action: 'hazards' }).ok, false);
+  const h20 = asVisitor.hazards.find((h) => h.id === 20);
+  assert.equal(h20.rating, 25);
+  assert.equal(h20.colour, 'Red');
+  assert.equal(h20.ratingControlled, 6);
+  assert.equal(h20.colourControlled, 'Amber');
+  assert.equal(asVisitor.hazards.find((h) => h.id === 2).colourControlled, 'Green');
+  assert.ok(h20.controls.length >= 4);
+
+  // A reported hazard waits, then an admin approves it with the controlled rating.
+  const rep = g.post({ action: 'hsReport', ...COL, report: { type: 'hazard', reportId: 'haz-reg-0001', eventDate: new Date().toISOString(), location: 'Shed',
+    description: 'Loose cable', whatCouldGoWrong: 'Trip and fall', likelihood: 'Probable', consequence: 'Moderate', controls: 'Tape it down' } });
+  assert.equal(rep.ok, true, rep.error);
+  assert.equal(g.post({ action: 'hazards', ...COL }).hazards.length, 36, 'not on the register yet');
+  assert.equal(g.post({ action: 'hsReviewHazard', ...COL, reportId: 'haz-reg-0001', decision: 'approve' }).ok, false, 'users cannot approve');
+  assert.match(g.post({ action: 'hsReviewHazard', ...ADMIN, reportId: 'haz-reg-0001', decision: 'approve', controls: '', likelihoodControlled: 'Unlikely', consequenceControlled: 'Minor' }).error, /control measures/);
+  const ok = g.post({ action: 'hsReviewHazard', ...ADMIN, reportId: 'haz-reg-0001', decision: 'approve', controls: 'Tape it down\nCable covers', likelihoodControlled: 'Unlikely', consequenceControlled: 'Minor', nextReview: '2027-12-01' });
+  assert.equal(ok.ok, true, ok.error);
+  assert.equal(ok.hazardId, 37);
+  const reg = g.post({ action: 'hazards', ...COL }).hazards;
+  const h37 = reg.find((h) => h.id === 37);
+  assert.equal(h37.hazard, 'Loose cable');
+  assert.equal(h37.rating, 12);
+  assert.equal(h37.colour, 'Red');
+  assert.equal(h37.ratingControlled, 4);
+  assert.equal(h37.colourControlled, 'Green');
+  assert.deepEqual(h37.controls, ['Tape it down', 'Cable covers']);
+  assert.equal(h37.nextReview, '2027-12-01');
+  assert.equal(g.table('HsReports').find((x) => x.ReportID === 'haz-reg-0001').Status, 'On register');
+  assert.match(g.post({ action: 'hsReviewHazard', ...ADMIN, reportId: 'haz-reg-0001', decision: 'decline' }).error, /already been/);
+
+  // Declined hazards never reach the register.
+  g.post({ action: 'hsReport', ...COL, report: { type: 'hazard', reportId: 'haz-reg-0002', eventDate: new Date().toISOString(), location: 'Yard',
+    description: 'Not really a hazard', whatCouldGoWrong: 'Nothing', likelihood: 'Rarely', consequence: 'Insignificant' } });
+  assert.equal(g.post({ action: 'hsReviewHazard', ...ADMIN, reportId: 'haz-reg-0002', decision: 'decline', reason: 'Already covered' }).status, 'Declined');
+  assert.equal(g.post({ action: 'hazards', ...COL }).hazards.length, 37);
+});

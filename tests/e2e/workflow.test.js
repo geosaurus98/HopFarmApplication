@@ -418,6 +418,13 @@ test('shared tablet: collect offline, analyse leaf by leaf, complete, admin repo
     await shot('01c3-hazard-form');
     await page.click('#backBtn');
     await page.waitForSelector('#hsMenu');
+    // The Hazard Register for people who are signed in.
+    await page.click('text=Hazard Register');
+    await page.waitForSelector('#hazardList .hazard-card');
+    await page.fill('#hazardSearch', 'bale press');
+    assert.equal(await page.$$eval('#hazardList .hazard-card', (c) => c.length), 1);
+    await page.click('#backBtn');
+    await page.waitForSelector('#hsMenu');
     // Accident form with a mark on the body diagram.
     await page.click('text=Accident Form');
     await page.waitForSelector('#hsBody');
@@ -472,7 +479,11 @@ test('shared tablet: collect offline, analyse leaf by leaf, complete, admin repo
     const [v] = g.table('Visitors', g.setup);
     assert.deepEqual([v.FullName, v.Reason, v.Comment, v.AcceptedRisk, v.Tablet], ['Vera Visitor', 'Delivery or pick-up', 'Dropping off parts', true, 'Field tablet 1']);
     await page.click('#visitorHazards');
-    await page.waitForSelector('#comingSoon');
+    await page.waitForSelector('#hazardList .hazard-card');
+    assert.equal(await page.$$eval('#hazardList .hazard-card', (c) => c.length), 36);
+    await page.click('#hazard-20 summary');
+    assert.match(await page.textContent('#hazard-20'), /Dry hops and hop dust/);
+    await shot('01f-visitor-hazards');
     await page.click('#backBtn');
     await page.waitForSelector('#visitorMenu');
     await page.click('#visitorDone');

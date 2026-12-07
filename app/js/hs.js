@@ -296,5 +296,48 @@ export async function viewHsReport(id) {
       h('table', { class: 'print-table' }, h('tbody', {}, rows)),
       r.type === 'accident' && d.bodyMarks && d.bodyMarks.length ? h('div', { class: 'body-pair' },
         ['front', 'back'].map((v) => h('figure', {}, bodyDiagram(v, d.bodyMarks.filter((m) => m.view === v), null), h('figcaption', {}, v[0].toUpperCase() + v.slice(1))))) : null,
-      h('div', { class: 'row end no-print' }, h('button', { class: 'btn primary', id: 'hsPrintBtn', onclick: () => window.print() }, 'Print'))));
+      h('div', { class: 'row end no-print' }, h('button', { class: 'btn primary', id: 'hsPrintBtn', onclick: () => window.print() }, 'Print')),
+      r.type === 'hazard' && r.status === 'Waiting for approval' ? reviewPanel(r) : null));
+}
+
+/** Admin or owner: approve a reported hazard onto the register (with the controlled rating) or decline it. */
+function reviewPanel(r) {
+  const d = r.details;
+  const like = radios('likelihoodControlled', LIKELIHOODS, 'rvLikelihood');
+  const cons = radios('consequenceControlled', CONSEQUENCES.map((c) => [c]), 'rvConsequence');
+  const controls = h('textarea', { id: 'rvControls', rows: 5 }, d.controls || '');
+  const review = h('input', { id: 'rvReview', type: 'date', value: '' });
+  const reason = h('input', { id: 'rvReason', type: 'text', placeholder: 'Reason (optional)' });
+  const rating = h('p', { id: 'rvRating', class: 'rating-badge' });
+  const update = () => {
+    const x = riskOf(picked(like, 'likelihoodControlled')[0], picked(cons, 'consequenceControlled')[0]);
+    rating.textContent = x ? `With controls: ${x.rating} (${x.colour})` : '';
+    rating.className = `rating-badge ${x ? x.colour.toLowerCase() : ''}`;
+  };
+  like.addEventListener('change', update); cons.addEventListener('change', update);
+  const msg = h('p', { class: 'error', role: 'alert' });
+  async function decide(decision) {
+    msg.textContent = '';
+    const body = { reportId: r.id, decision, reason: reason.value };
+    if (decision === 'approve') {
+      Object.assign(body, { controls: controls.value, nextReview: review.value,
+        likelihoodControlled: picked(like, 'likelihoodControlled')[0] || '', consequenceControlled: picked(cons, 'consequenceControlled')[0] || '' });
+      if (!body.controls.trim()) { msg.textContent = 'Enter the control measures.'; return; }
+      if (!body.likelihoodControlled || !body.consequenceControlled) { msg.textContent = 'Choose the rating with controls in place.'; return; }
+    }
+    try {
+      const res = await api('hsReviewHazard', body);
+      listCache = [];
+      toast(decision === 'approve' ? `Added to the register as hazard #${res.hazardId}.` : 'Hazard declined.', 'ok');
+      ctx.go('#/hs/reports');
+    } catch (e) { msg.textContent = e instanceof OfflineError ? 'You need internet to do this.' : e.message; }
+  }
+  return h('section', { class: 'no-print review-panel', id: 'hazardReview' },
+    h('h2', {}, 'Approve onto the Hazard Register'),
+    h('p', { class: 'muted' }, 'Set the rating with controls in place and check the control measures (one per line).'),
+    field('Likelihood with controls', like), field('Consequence with controls', cons), rating,
+    field('Control measures', controls), field('Next review date (blank = one year from today)', review), field('If declining', reason), msg,
+    h('div', { class: 'row end' },
+      h('button', { class: 'btn secondary', type: 'button', id: 'rvDecline', onclick: () => decide('decline') }, 'Decline'),
+      h('button', { class: 'btn primary', type: 'button', id: 'rvApprove', onclick: () => decide('approve') }, 'Approve')));
 }

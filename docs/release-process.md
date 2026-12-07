@@ -151,3 +151,12 @@ Adds the near-miss, safety observation and new hazard forms. Paste the new `Setu
 
 Adds the accident form and, for admins, the H&S Reports list with a print view. Paste
 the new `Api.gs` (Setup.gs is unchanged from 1.12.0) and publish a new version.
+
+## Server changes in 1.15.0
+
+Adds the Hazard Register. Paste the new `Setup.gs` and `Api.gs`, publish a new version,
+then run **Hop Farm → Repair / extend workbook structure**. That creates the `Hazards`
+tab (Users & Setup book) and fills it, once, with the 36 hazards from Jason's pages. The
+review dates are the old ones: edit `LastUpdate` and `NextReview` in the sheet when Jason
+sends the updated dates. A reported hazard is approved onto the register by an Admin or
+Owner from **H&S → Reports (admins)**, which gives it the next number (37 onwards).

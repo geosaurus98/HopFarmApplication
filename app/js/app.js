@@ -5,6 +5,7 @@ import { api, sync, syncSoon, onStatus, refreshCounts, startAutoSync, fetchLeave
 import { h, svg, mount, toast, confirmDialog, choiceDialog, contentDialog, fmtDate, fmtDateTime, fmtAgo, pct, field, statusPill, progressBar, clearErrorsOnEdit } from './ui.js';
 import { DEFAULT_API_URL, APP_VERSION, IS_LIVE_APP, LIVE_API_URL, PREVIOUS_API_URLS, MOVED_API_URLS } from './config.js';
 import { initPlant, plantRoutes } from './plant.js';
+import { initRegister } from './register.js';
 import { initHs, flushHsReports } from './hs.js';
 import { initMenus, menuRoutes, visitorRoutes, flushVisitors } from './menus.js';
 import { MITE_HELP, PLANT_HELP, sheetHelp, helpSection } from './help.js';
@@ -38,6 +39,7 @@ async function boot() {
   });
   initMenus({ main, go, session: () => session });
   initHs({ main, go, session: () => session });
+  initRegister({ main, go, session: () => session });
   // Ask the browser not to evict our data under storage pressure.
   navigator.storage?.persist?.().catch(() => {});
 

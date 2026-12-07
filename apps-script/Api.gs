@@ -38,6 +38,7 @@ function doPost(e) {
     const who = identify_(body);
     // Actions a set-up tablet can do before anyone has picked their name.
     if (body.action === 'workers') return json_({ ok: true, workers: workersFor_(who), environment: environment_() });
+    if (body.action === 'hazards') return json_({ ok: true, hazards: hazardsFor_(who) });
     if (body.action === 'visitorSignIn') return json_(Object.assign({ ok: true }, visitorSignIn_(who, body)));
     if (body.action === 'registerWorker') return json_(Object.assign({ ok: true, environment: environment_() }, registerWorker_(who, body)));
     const user = who.user;
@@ -58,6 +59,7 @@ function doPost(e) {
       case 'attention': return json_({ ok: true, issues: requireAdmin_(user) && dataQualityList_(), backup: backupStatus_() });
       case 'hsConfig': return json_({ ok: true, allowAnonymous: settingBool_('AllowAnonymousReports') });
       case 'hsReport': return json_(Object.assign({ ok: true }, hsReport_(user, body.report || {})));
+      case 'hsReviewHazard': return json_(Object.assign({ ok: true }, hsReviewHazard_(user, body)));
       case 'hsList': return json_({ ok: true, reports: hsList_(user, body) });
       case 'listUsers': return json_({ ok: true, users: requireOwner_(user) && readTable_('Users').map(adminUser_) });
       case 'saveUser': return json_(Object.assign({ ok: true }, saveUser_(user, body.user || {}, !!body.isNew)));
@@ -209,11 +211,6 @@ const HS_FACTORS = {
 const HS_LIKELIHOOD = ['Rarely', 'Unlikely', 'Possible', 'Probable', 'Almost certain'];
 const HS_CONSEQUENCE = ['Insignificant', 'Minor', 'Moderate', 'Major', 'Catastrophic'];
 
-/** Risk rating from likelihood x consequence (1-5 each): green up to 4, amber 5-9, red 10 and over. */
-function riskColour_(rating) {
-  return rating >= 10 ? 'Red' : rating >= 5 ? 'Amber' : 'Green';
-}
-
 function hsText_(v, max, label, required) {
   const t = String(v === undefined || v === null ? '' : v).trim().slice(0, max);
   if (required && !t) throw new Error(label);
@@ -322,6 +319,70 @@ function hsEmail_(type, rec, d, user) {
     return true;
   } catch (e) {
     return false;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Hazard Register
+// ---------------------------------------------------------------------------
+/** Everyone who is signed in, and visitors on a set-up tablet, can read the register. */
+function hazardsFor_(who) {
+  if (!who.user && !who.device) throw authError_('This tablet is not set up.');
+  return readTable_('Hazards').filter(h => String(h.Status || 'On register') === 'On register').map(h => {
+    const r = hazardRatings_(h);
+    return { id: Number(h.HazardID), hazard: h.Hazard, outcome: h.PotentialOutcome, likelihood: Number(h.Likelihood), consequence: Number(h.Consequence),
+      rating: r.RiskRating, colour: r.RiskColour, controls: String(h.ControlMeasures || '').split('|').map(x => x.trim()).filter(Boolean),
+      likelihoodControlled: Number(h.LikelihoodWithControls), consequenceControlled: Number(h.ConsequenceWithControls),
+      ratingControlled: r.RiskRatingWithControls, colourControlled: r.RiskColourWithControls,
+      lastUpdate: isoDate_(h.LastUpdate), nextReview: isoDate_(h.NextReview) };
+  }).sort((a, b) => a.id - b.id);
+}
+
+/**
+ * An admin or owner approves a reported hazard onto the register (with the controlled rating and control
+ * measures they set) or declines it. Approving gives it the next free hazard number.
+ */
+function hsReviewHazard_(user, body) {
+  requireAdmin_(user);
+  const decision = body.decision === 'approve' ? 'approve' : body.decision === 'decline' ? 'decline' : '';
+  if (!decision) throw new Error('Choose approve or decline.');
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    const reports = openTable_('HsReports');
+    const rep = reports.get(String(body.reportId || ''));
+    if (!rep || rep.ReportType !== 'hazard') throw new Error('That hazard report was not found.');
+    if (rep.Status !== 'Waiting for approval') throw new Error('This hazard has already been ' + (rep.Status === 'On register' ? 'approved.' : 'decided.'));
+    const d = JSON.parse(rep.Details || '{}');
+    const by = displayName_(user);
+    if (decision === 'decline') {
+      rep.Status = 'Declined';
+      d.reviewedBy = by; d.declineReason = hsText_(body.reason, 500, '', false);
+      rep.Details = JSON.stringify(d); reports.touch(rep); reports.flush();
+      return { status: 'Declined' };
+    }
+    const lc = hsPick_(body.likelihoodControlled, HS_LIKELIHOOD, 'Choose the likelihood with controls in place.');
+    const cc = hsPick_(body.consequenceControlled, HS_CONSEQUENCE, 'Choose the consequence with controls in place.');
+    const controls = hsText_(body.controls, 3000, 'Enter the control measures.', true).split(/\n|\|/).map(x => x.trim()).filter(Boolean);
+    const today = isoDate_(new Date());
+    let review = String(body.nextReview || '');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(review)) {
+      const t = new Date(); t.setFullYear(t.getFullYear() + 1);
+      review = isoDate_(t);
+    }
+    const hazards = openTable_('Hazards');
+    const id = hazards.rows.reduce((m, h) => Math.max(m, Number(h.HazardID) || 0), 0) + 1;
+    const rec = { HazardID: id, Hazard: String(d.description).slice(0, 200), PotentialOutcome: d.whatCouldGoWrong,
+      Likelihood: d.likelihood, Consequence: d.consequence, ControlMeasures: controls.join(' | '),
+      LikelihoodWithControls: lc, ConsequenceWithControls: cc, LastUpdate: today, NextReview: review, SourceReportID: rep.ReportID, Status: 'On register' };
+    Object.assign(rec, hazardRatings_(rec));
+    hazards.insert(rec); hazards.flush();
+    rep.Status = 'On register';
+    d.hazardId = id; d.reviewedBy = by;
+    rep.Details = JSON.stringify(d); reports.touch(rep); reports.flush();
+    return { status: 'On register', hazardId: id };
+  } finally {
+    lock.releaseLock();
   }
 }
 

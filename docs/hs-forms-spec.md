@@ -1,6 +1,6 @@
 # Health & Safety forms: what the paper forms ask
 
-Status: **near-miss, safety observation, new hazard (1.12.0) and accident forms with an admin reports list and print view (1.13.0) are built; page 2 actions table, photos, hazard approval and the register are still plans.** Written from Jason's four paper forms
+Status: **near-miss, safety observation, new hazard (1.12.0) and accident forms with an admin reports list and print view (1.13.0), and the Hazard Register with admin approval of new hazards (1.15.0) are built; page 2 actions table and photos are still plans.** Written from Jason's four paper forms
 (Near Miss Report; Near-miss/Accident/Incident Report v5, 06/09/2023; Safety
 Observation; Hazard Reporting Form). Each becomes a screen in the H&S menu that
 works offline and emails straight away.
