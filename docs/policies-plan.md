@@ -151,3 +151,13 @@ roles. The policy text is shown as written.
 
 New questions: which roles must read which policies (all of them, or some)? Should
 there be a reminder for unread policies (a badge, or Needs Attention for admins)?
+
+## Answers on the follow-up questions
+
+- The 14 policy files are in the Google Drive of the **nlh.monitoring** account (not
+  reachable from this session's connector, which is the personal account; they will
+  need to be shared or exported to the repo/app when we build the Policies section).
+- **Everyone must read all policies**, with an unread badge (and Needs Attention for admins).
+- The **Vimeo** induction video (https://vimeo.com/1053880927/2bb2242483, embed
+  `player.vimeo.com/video/1053880927?h=2bb2242483`) replaces the YouTube placeholder,
+  including in the visitor flow.

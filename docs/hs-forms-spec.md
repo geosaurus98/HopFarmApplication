@@ -275,3 +275,9 @@ the minutes as a PDF or link), newest first. Open to all? Uploaded by whom? To a
 
 **Open from this:** the injured person's contact number (wanted?), who sees and uploads
 the meeting minutes, and the names/logins for the General Manager and Ewan Morrell.
+
+## 12. Answers on the follow-up questions
+
+- The injured person's **contact number is not needed** on the accident form.
+- **Meeting minutes** are visible to, and uploaded by, **admins only** for now.
+- Mixed paper/app timesheets: payroll merges them by **manual entry**.

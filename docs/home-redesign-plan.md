@@ -240,3 +240,10 @@ The detail is in each plan file. In short:
 - **Videos:** only the induction video, now a **Vimeo** link.
 - **Not wanted:** first aiders list, sickness register, PPE lookup (all kept
   elsewhere), the fatigue warning, and leave balances.
+
+## 4h. Answers of 9 Dec 2026
+
+Policy files live in the nlh.monitoring Google Drive; Vimeo replaces YouTube as the
+induction video; no injured-person contact number; meeting minutes admin-only for now;
+all users read all policies (unread badge); mixed paper/app timesheets are merged by
+manual entry. Details in `hs-forms-spec.md` section 12 and `policies-plan.md`.
