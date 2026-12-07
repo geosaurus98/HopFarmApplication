@@ -92,11 +92,31 @@ publishing the whole sheet on the web and needs no extra service. Excel would
 refresh it on demand or on a schedule. The data is still in the Google Sheet, so
 nothing is lost if Excel changes. An emailed CSV can be added later if wanted.
 
+### Excel for Windows is confirmed
+
+The people doing the timecards use **Excel for Windows**, where Power Query works
+fully (automatic refresh, scheduled refresh when the file is open, and reading a
+web address with a key).
+
+### One-way or two-way?
+
+Power Query only **reads** from the sheet into Excel. That is enough if nothing needs
+to go back. Things that might need to come back:
+
+1. **Finalised fortnights** (so the app can lock them).
+2. **Late-change requests:** accepted or declined, so the employee can see.
+3. **Corrected hours** from payroll.
+
+If none are needed, one-way is enough and is the starting point. If any are, the
+suggestion is for payroll to set a **status** in the Google Sheet (or on an admin
+screen in the app) and for Power Query to read that status too, rather than writing
+from Excel back into Google (which needs VBA, Power Automate or a secured Apps
+Script address, and lets the two copies drift apart). Writing back from Excel is
+only worth it if payroll must do all their work inside Excel.
+
 ## 7. Questions still open
 
-1. **How Excel will read it** (section 6). Is a Power Query address OK for whoever
-   does the timecards, and do they use Excel for Windows or the web version (Power
-   Query is much better in Windows)?
+1. **Does anything need to go back from Excel** to the sheet or app (locking a fortnight, accepting late changes, corrected hours)? If not, Power Query one-way is enough.
 2. **Who can see everyone's timesheets in the app:** Admins and Owners, or only the
    Owner?
 3. **Public holidays worked and night shifts:** does the app need to mark these, or
