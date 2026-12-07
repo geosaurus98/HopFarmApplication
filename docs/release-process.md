@@ -130,3 +130,10 @@ signs in; run **Repair structure** if you want it straight away.
   app release.
 - If a change adds new sheet columns, run **Hop Farm → Repair / extend workbook
   structure** in the TEST sheet when testing, and in the live sheet when releasing.
+
+## Server changes in 1.11.0
+
+Adds a **Settings** tab (Users & Setup book) and changes the default export addresses
+to `.nz`. Paste the new `Setup.gs` (Api.gs is unchanged), publish a new version, then
+run **Hop Farm → Repair structure** once so the Settings tab and its rows appear.
+Edit the Value column there; a blank Value means "use the default".

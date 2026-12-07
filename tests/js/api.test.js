@@ -924,14 +924,14 @@ test('emailExport: the CSV is emailed as an attachment to the configured address
   push(g, COL, [newSample('sample-0001'), newLeaf('leaf-00001', 'sample-0001', 1)]);
 
   // Defaults: the two addresses Jason's team asked for.
-  assert.deepEqual(g.gs.exportRecipients_(), ['growing@nelsonlakeshops.com', 'jason@nelsonlakeshops.com']);
+  assert.deepEqual(g.gs.exportRecipients_(), ['growing@nelsonlakeshops.nz', 'jason@nelsonlakeshops.nz']);
 
   const r = g.post({ action: 'emailExport', login: 'bea', code: '555000', type: 'leaves' });
   assert.equal(r.ok, true, r.error);
-  assert.deepEqual(r.sentTo, ['growing@nelsonlakeshops.com', 'jason@nelsonlakeshops.com']);
+  assert.deepEqual(r.sentTo, ['growing@nelsonlakeshops.nz', 'jason@nelsonlakeshops.nz']);
   assert.equal(g.mail.sent.length, 1);
   const m = g.mail.sent[0];
-  assert.equal(m.to, 'growing@nelsonlakeshops.com,jason@nelsonlakeshops.com');
+  assert.equal(m.to, 'growing@nelsonlakeshops.nz,jason@nelsonlakeshops.nz');
   assert.match(m.subject, /Mite leaf results/);
   assert.equal(m.attachments.length, 1);
   assert.match(m.attachments[0].name, /^hopfarm_leaf_results_all-seasons_\d{4}-\d{2}-\d{2}\.csv$/);
@@ -940,7 +940,7 @@ test('emailExport: the CSV is emailed as an attachment to the configured address
   assert.match(m.body, /requested by/);
   const audit = g.table('AuditLog').filter((a) => a.TableName === 'Export');
   assert.equal(audit.length, 1);
-  assert.match(audit[0].Summary, /Emailed Mite leaf results .* to growing@nelsonlakeshops.com, jason@nelsonlakeshops.com/);
+  assert.match(audit[0].Summary, /Emailed Mite leaf results .* to growing@nelsonlakeshops.nz, jason@nelsonlakeshops.nz/);
 
   // Summary and plant types; users (not admins) are refused and nothing is sent.
   assert.equal(g.post({ action: 'emailExport', login: 'bea', code: '555000', type: 'summary' }).ok, true);
@@ -980,8 +980,8 @@ test('emailed exports from a TEST server go to the script owner only, until addr
   assert.equal(g.post({ action: 'emailExport', login: 'bea', code: '555000', type: 'leaves' }).ok, true);
   assert.equal(g.mail.sent[0].to, 'owner@farm.nz');
   assert.match(g.mail.sent[0].subject, /^\[TEST\] /);
-  g.gs.setExportRecipients_('jason@nelsonlakeshops.com');
-  assert.deepEqual(g.gs.exportRecipients_(), ['jason@nelsonlakeshops.com'], 'deliberately set addresses are used');
+  g.gs.setExportRecipients_('jason@nelsonlakeshops.nz');
+  assert.deepEqual(g.gs.exportRecipients_(), ['jason@nelsonlakeshops.nz'], 'deliberately set addresses are used');
 });
 
 test('visitors sign in on a set-up tablet: name, reason, comment and accepted risk are recorded once', () => {
@@ -1005,4 +1005,26 @@ test('visitors sign in on a set-up tablet: name, reason, comment and accepted ri
   assert.equal(g.post({ ...visit, visitorId: 'visit-0003', device: { ...device, token: 'wrong' } }).auth, true);
   assert.equal(g.post({ ...visit, visitorId: 'visit-0003', device: undefined }).ok, false, 'no tablet key, no sign-in');
   assert.equal(g.table('Visitors', g.setup).length, 1);
+});
+
+test('Settings tab: seeded with defaults, owner edits are used, blank falls back, and export addresses can come from it', () => {
+  const g = createSeededGas({ split: true });
+  g.gs.ensureSettings_();
+  const keys = g.table('Settings').map((r) => r.Key);
+  assert.ok(keys.includes('HsReportEmails') && keys.includes('AllowAnonymousReports'));
+  assert.equal(g.gs.setting_('HsReportEmails'), 'admin@nelsonlakeshops.nz');
+  assert.equal(g.gs.settingBool_('AllowAnonymousReports'), false);
+  // Running it again adds nothing and keeps the owner's edits.
+  const sh = g.setup.sheets.Settings;
+  const row = sh.data.findIndex((r) => r[0] === 'AllowAnonymousReports');
+  sh.data[row][1] = 'TRUE';
+  g.gs.ensureSettings_();
+  assert.equal(g.table('Settings').length, keys.length);
+  assert.equal(g.gs.settingBool_('AllowAnonymousReports'), true);
+  sh.data[row][1] = '';
+  assert.equal(g.gs.settingBool_('AllowAnonymousReports'), false, 'blank = default');
+  // Export addresses typed into the sheet are used (bad ones ignored).
+  const ex = sh.data.findIndex((r) => r[0] === 'ExportEmails');
+  sh.data[ex][1] = 'pay@nelsonlakeshops.nz, nope';
+  assert.deepEqual(g.gs.exportRecipients_(), ['pay@nelsonlakeshops.nz']);
 });

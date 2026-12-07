@@ -156,13 +156,13 @@ function createGas({ tz = 'Pacific/Auckland', user = 'owner@farm.nz', fileOrder 
   const dir = path.join(__dirname, '..', '..', 'apps-script');
   // Apps Script runs files in the editor's order, which the user controls; test both orders.
   const src = fileOrder.map((f) => fs.readFileSync(path.join(dir, f), 'utf8')).join('\n');
-  const exportsList = ['sendTestEmail_', 'setExportRecipients_', 'exportRecipients_', 'linkCopiedSheets_', 'runBackup_', 'runWeeklyBackup', 'enableWeeklyBackup_', 'disableWeeklyBackup_', 'backupStatus_', 'dataQualityList_', 'setupHopFarmWorkbook', 'setUpTestCopy_', 'connectionsSummary_', 'connectSetupSheet_', 'connectPlantSheet_', 'buildPlantExport', 'PLANT_OPTIONS', 'PLANT_EXPORT_HEADERS', 'buildLeafExport', 'buildSampleSummary', 'buildDataQualityReport',
+  const exportsList = ['sendTestEmail_', 'setExportRecipients_', 'exportRecipients_', 'setting_', 'settingBool_', 'ensureSettings_', 'SETTING_DEFAULTS', 'linkCopiedSheets_', 'runBackup_', 'runWeeklyBackup', 'enableWeeklyBackup_', 'disableWeeklyBackup_', 'backupStatus_', 'dataQualityList_', 'setupHopFarmWorkbook', 'setUpTestCopy_', 'connectionsSummary_', 'connectSetupSheet_', 'connectPlantSheet_', 'buildPlantExport', 'PLANT_OPTIONS', 'PLANT_EXPORT_HEADERS', 'buildLeafExport', 'buildSampleSummary', 'buildDataQualityReport',
     'doGet', 'doPost', 'requiredLeaves', 'seasonOf', 'weekStarting', 'SCHEMA', 'REPORT_TABS', 'LEAF_EXPORT_HEADERS', 'SUMMARY_HEADERS'];
   const gs = new Function(...Object.keys(globals), `${src}\n;return {${exportsList.join(',')}};`)(...Object.values(globals));
 
   // Tabs are looked up in whichever spreadsheet now holds them.
   const bookOf = (name) => {
-    const linked = ['Users', 'Devices', 'Visitors', 'BlockVarieties', 'HelpReference'].includes(name) ? props.SETUP_SHEET_ID
+    const linked = ['Users', 'Devices', 'Visitors', 'Settings', 'BlockVarieties', 'HelpReference'].includes(name) ? props.SETUP_SHEET_ID
       : name === 'PlantChecks' || name === 'Export_PlantChecks' ? props.PLANT_SHEET_ID : null;
     return (linked && books[linked] && books[linked].sheets[name]) ? books[linked] : ss;
   };

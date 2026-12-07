@@ -236,8 +236,8 @@ asked, what, and where it went).
   predator : pest ratio, and the share of leaves with mites. Use this for trends.
 - **Plant checks**: one row per bay check.
 
-**Who receives them:** `growing@nelsonlakeshops.com` and
-`jason@nelsonlakeshops.com`. (A TEST copy of the script emails only the account
+**Who receives them:** `growing@nelsonlakeshops.nz` and
+`jason@nelsonlakeshops.nz`. (A TEST copy of the script emails only the account
 that owns it, with `[TEST]` in the subject, so test data never reaches them
 unless you set the addresses there on purpose.) To change this, open **Hop Farm Data** and choose
 **Hop Farm → Set export email addresses…** (several addresses can be separated

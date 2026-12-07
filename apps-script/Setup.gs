@@ -20,6 +20,8 @@ const SCHEMA = {
   Devices: ['DeviceID', 'DeviceName', 'TokenHash', 'AddedBy', 'AddedAt', 'Active'],
   // Visitors who signed in on a set-up tablet after the induction video.
   Visitors: ['VisitorID', 'FullName', 'SignedInAt', 'Reason', 'Comment', 'AcceptedRisk', 'Tablet'],
+  // Things the owner can change without a release (blank Value = the default in the Description).
+  Settings: ['Key', 'Value', 'Description'],
   BlockVarieties: ['BlockVarietyID', 'Block', 'Variety', 'AreaHa', 'Active', 'Notes', 'UpdatedAt'],
   Samples: [
     'SampleID', 'SampleNumber', 'CollectionDate', 'Season', 'CollectorEmail',
@@ -92,7 +94,7 @@ const LEAF_COLOUR_STEPS = 7;
 // written to that sheet; everything else stays in this (Mite Monitoring)
 // sheet. Until then, everything is in this sheet.
 // ---------------------------------------------------------------------------
-const SETUP_TABLES = ['Users', 'Devices', 'Visitors', 'BlockVarieties', 'HelpReference'];
+const SETUP_TABLES = ['Users', 'Devices', 'Visitors', 'Settings', 'BlockVarieties', 'HelpReference'];
 const SETUP_SHEET_PROP = 'SETUP_SHEET_ID';
 const PLANT_TABLES = ['PlantChecks'];
 const PLANT_SHEET_PROP = 'PLANT_SHEET_ID';
@@ -132,7 +134,7 @@ function ssFor_(table) {
 
 const KEYS = {
   Users: 'UserEmail', BlockVarieties: 'BlockVarietyID', Samples: 'SampleID',
-  LeafAnalysis: 'LeafAnalysisID', AuditLog: 'AuditID', HelpReference: 'HelpID', PlantChecks: 'CheckID', Devices: 'DeviceID', Visitors: 'VisitorID'
+  LeafAnalysis: 'LeafAnalysisID', AuditLog: 'AuditID', HelpReference: 'HelpID', PlantChecks: 'CheckID', Devices: 'DeviceID', Visitors: 'VisitorID', Settings: 'Key'
 };
 
 const DATE_COLUMNS = ['CollectionDate', 'InspectionDate'];
@@ -268,6 +270,7 @@ function setupHopFarmWorkbook() {
   const addedAdmin = seedIfEmpty_(usersSh, seededUsers);
   seedIfEmpty_(ssFor_('BlockVarieties').getSheetByName('BlockVarieties'), exampleBlockVarieties_());
   seedIfEmpty_(ssFor_('HelpReference').getSheetByName('HelpReference'), helpContent_());
+  ensureSettings_();
 
   [ss, setup, plant].forEach(book => {
     const sheet1 = book && book.getSheetByName('Sheet1');
@@ -1251,7 +1254,7 @@ function linkCopiedSheets_(setupUrl, plantUrl) {
 // Hop Farm → Set export email addresses…
 // ---------------------------------------------------------------------------
 const EXPORT_RECIPIENTS_PROP = 'EXPORT_RECIPIENTS';
-const DEFAULT_EXPORT_RECIPIENTS = ['growing@nelsonlakeshops.com', 'jason@nelsonlakeshops.com'];
+const DEFAULT_EXPORT_RECIPIENTS = ['growing@nelsonlakeshops.nz', 'jason@nelsonlakeshops.nz'];
 const EXPORT_EMAIL_RE = /^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/;
 
 /**
@@ -1262,6 +1265,8 @@ function exportRecipients_() {
   const raw = PropertiesService.getScriptProperties().getProperty(EXPORT_RECIPIENTS_PROP);
   const list = raw ? parseEmailList_(raw) : [];
   if (list.length) return list;
+  const fromSheet = parseEmailList_(setting_('ExportEmails')).filter(x => EXPORT_EMAIL_RE.test(x));
+  if (fromSheet.length) return fromSheet;
   if (environment_() === 'TEST') return [Session.getEffectiveUser().getEmail()];
   return DEFAULT_EXPORT_RECIPIENTS.slice();
 }
@@ -1314,4 +1319,44 @@ function sendTestEmail() {
   } catch (e) {
     ui.alert('Could not send', e.message, ui.ButtonSet.OK);
   }
+}
+
+// ---------------------------------------------------------------------------
+// Settings tab (Users & Setup book): Key | Value | Description. The owner edits Value in the sheet.
+// A blank Value means "use the default" so nothing breaks if a row is cleared.
+// ---------------------------------------------------------------------------
+const SETTING_DEFAULTS = [
+  { Key: 'ExportEmails', Value: '', Description: 'Who receives emailed exports (comma separated). Blank = growing@ and jason@nelsonlakeshops.nz (a TEST server emails only the script owner).' },
+  { Key: 'HsReportEmails', Value: 'admin@nelsonlakeshops.nz', Description: 'Health & Safety reports (near-miss, accident, hazard, observation) are emailed here straight away.' },
+  { Key: 'HsNoticeEmails', Value: 'jason@nelsonlakeshops.nz', Description: 'Also told that a Health & Safety report was made (add Richard here).' },
+  { Key: 'EmailReporter', Value: 'FALSE', Description: 'TRUE = email the person who made a report a copy.' },
+  { Key: 'AllowAnonymousReports', Value: 'FALSE', Description: 'TRUE = near-miss and observation forms may be sent without a name.' },
+  { Key: 'FortnightStartDate', Value: '', Description: 'Time Sheets: first Monday of a pay fortnight, as YYYY-MM-DD. Set after testing.' },
+  { Key: 'TimesheetEditCutoff', Value: 'Monday 08:00', Description: 'Time Sheets: a fortnight stays editable until this time after it ends.' }
+];
+
+/** Adds any setting rows that are missing; never changes a Value that is already there. */
+function ensureSettings_() {
+  const sh = ssFor_('Settings').getSheetByName('Settings');
+  if (!sh) return;
+  const have = readSheetObjects_(sh).map(r => String(r.Key));
+  const add = SETTING_DEFAULTS.filter(d => have.indexOf(d.Key) === -1);
+  if (!add.length) return;
+  const headers = headersOf_(sh);
+  sh.getRange(sh.getLastRow() + 1, 1, add.length, headers.length)
+    .setValues(add.map(o => headers.map(h => (h in o ? o[h] : ''))));
+}
+
+/** The text in a setting's Value cell, or its default if the row or Value is missing. */
+function setting_(key) {
+  const sh = ssFor_('Settings').getSheetByName('Settings');
+  const row = sh ? readSheetObjects_(sh).filter(r => String(r.Key) === key)[0] : null;
+  const v = row ? String(row.Value === null || row.Value === undefined ? '' : row.Value).trim() : '';
+  if (v) return v;
+  const d = SETTING_DEFAULTS.filter(x => x.Key === key)[0];
+  return d && key !== 'ExportEmails' ? d.Value : '';
+}
+
+function settingBool_(key) {
+  return /^(true|yes|1)$/i.test(setting_(key));
 }
