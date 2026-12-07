@@ -186,6 +186,43 @@ New open questions this raises:
 2. **Monthly meeting list:** wanted as a screen, an exported file, or both?
 3. **Report numbers** are one running count (already decided).
 
+## 9a. Accident page 2: questions to settle
+
+Page 2 is headed "to be completed by supervisor / health and safety / general
+manager". Suggested answers are in brackets.
+
+1. **Who may fill it in?** Which people count as supervisor, H&S and general
+   manager? (Any Admin or Owner, as decided; the names can be a setting.)
+2. **"New significant risk identified? Yes"** says to start a formal investigation,
+   complete a Risk Identification Form, and add to the Risk Register. (Ticking Yes
+   offers a pre-filled **New Hazard Form**, and shows "formal investigation" as a
+   tick box. The investigation itself stays outside the app.)
+3. **Action table:** is the **responsible person** chosen from the app's users, or
+   typed (contractors and visitors have no account)? (Pick from users, or type.)
+   How many actions can there be? (As many as needed.)
+4. **Who ticks an action complete:** the responsible person on their own tablet, or
+   only an Admin or Owner? Workers mostly have no email, so should the person be
+   told an action is theirs by a badge in the app? (Admin ticks it; a badge is later.)
+5. **WorkSafe notifiable Yes/No:** when Yes, show the WorkSafe number (fatality) and
+   website. Should the app record that WorkSafe was notified, with the date and a
+   reference number? (Yes, a date and a reference box.)
+6. **General Manager comments and Health and Safety comments** are two boxes. Does
+   each person write their own and sign for it, or does one person fill both?
+   (Each box records who wrote it and when.)
+7. **Sign-off:** "signed, position, date". Is a typed name with the date stamped
+   automatically enough, or does it need a drawn signature? (Name, position and date
+   stamped; no drawn signature.)
+8. **Closing:** the policy says only the General Manager signs off major cases and
+   the H&S Manager minor ones. May one person sign any report, or must the app
+   require the right role? (Record who signed; a setting for who may.)
+9. **Reopening:** can a Closed report be reopened if something comes up? (Yes, by an
+   Owner, with the change logged.)
+10. **Emails:** when page 2 is completed or a report closes, is anyone emailed, and are
+    overdue actions reminded (Needs Attention only, or email too)? (Needs Attention
+    only for now.)
+11. **Online or offline:** will page 2 be done on a tablet in the field, or in the
+    office on a computer? (Mostly office, so it can need internet.)
+
 ## 9. Questions still open
 
 1. Is a rating of **5** amber (my suggestion) or green? (None appears in the register.)
