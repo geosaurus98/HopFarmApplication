@@ -161,3 +161,12 @@ there be a reminder for unread policies (a badge, or Needs Attention for admins)
 - The **Vimeo** induction video (https://vimeo.com/1053880927/2bb2242483, embed
   `player.vimeo.com/video/1053880927?h=2bb2242483`) replaces the YouTube placeholder,
   including in the visitor flow.
+
+## Policy text received
+
+Five of the 14 are now in the repo as Markdown (converted from Jason's Word files),
+in `docs/data/policies/`: Bullying and Harassment, Clothing, Drugs and Alcohol, First
+Aid, Food Safety (all version 1.0). The other nine are still to come. Plan: the app
+shows each policy as text from a sheet tab (Policies: title, version, date, body), so
+no PDF handling is needed. Note the Drugs and Alcohol file's heading reads "Drug and
+Alcohol Policy" (singular) while the list calls it "Drugs and Alcohol" - to confirm.
