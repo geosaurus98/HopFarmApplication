@@ -14,7 +14,7 @@ buttons and "Videos" button on his H&S menu sketch.
   them on a phone means a PDF with pinch to zoom, or the text shown in the app.
 - All are **Version 1**, dated either 10/02/23 or 07/03/23.
 
-### Policies seen so far (7 of the 14)
+### Policies seen so far (11 of the 14)
 
 | Policy | Version date | Pages |
 |---|---|---|
@@ -25,10 +25,15 @@ buttons and "Videos" button on his H&S menu sketch.
 | First Aid Policy | 07/03/23 | 1 |
 | Food Safety Policy | 07/03/23 | 1 |
 | Glass Policy | 10/02/23 | 1 |
+| Hygiene Policy | 07/03/23 | 1 |
+| Near-miss/Accident/Incident Reporting Policy | 08/02/23 | 2 |
+| Private Equipment and Vehicle Use Policy | 10/10/23 | 1 |
+| Farm Hunting and Trapping Policy | 24/06/26 | 1 |
 
-The Food Safety Policy also names a **Sickness Policy** and a **Hygiene Policy**
-(and a *Food Safety Manual*). That makes **9 known**, so about **5 are still
-unnamed**.
+The Food Safety Policy also names a **Sickness Policy** (not seen yet) and a
+*Food Safety Manual*. That makes **12 known**, so about **2 are still unnamed**.
+The newest policy (Hunting and Trapping) is dated 24/06/26, so versions and dates
+will change over time and the list needs to show them.
 
 ### Things the policies suggest
 
@@ -37,6 +42,12 @@ unnamed**.
 - **First Aid** says a list of trained first aiders is posted in the lunchroom and
   offices, and there must be at least 1 on site (3 at harvest). A "who are the
   first aiders" screen could replace the paper list. Not planned yet; to ask Jason.
+- **The Reporting Policy sets the workflow for the H&S forms.** It is written up in
+  [hs-forms-spec.md](hs-forms-spec.md) (section 10).
+- **Hunting and Trapping** needs the General Manager's approval in advance, and
+  allows only one group of hunters each side of the Matakitaki River at a time.
+  **Private Equipment and Vehicle Use** needs written authorisation "kept on file".
+  Both could become small request forms later. Not planned; to ask Jason.
 - **Drugs and Alcohol** says a person may be tested after an accident on site. The
   accident report could ask "post-incident test required?". To ask Jason.
 
@@ -77,7 +88,7 @@ roles. The policy text is shown as written.
 
 ## Questions
 
-1. **The other 5 policies** (and the Sickness and Hygiene policies, which I haven't seen): names, and the Word or PDF files. Which are S.O.P's rather than policies?
+1. **The last 2 policies and the Sickness Policy** (names, and the Word or PDF files for all of them). Which are S.O.P's rather than policies?
 2. **Offline:** do workers need to read policies with no signal?
 3. **Acknowledgement:** should the app record that a worker has **read** a policy
    (name and date), for example during induction? It's a common audit

@@ -153,6 +153,39 @@ How the app would use it:
 - **Next review dates** feed **Needs Attention**, so a hazard overdue for review is
   flagged. The dates in the sample (7/08/24, next 7/08/25) are already past.
 
+## 10. The workflow in the farm's Reporting Policy
+
+Jason's *Near-miss/Accident/Incident Reporting Policy* (v1, 08/02/23) defines how
+reports are handled. The app would follow it.
+
+**Definitions** (shown as help text on the form, so people choose the right level):
+- **Near miss:** could have caused harm or damage, but didn't.
+- **Incident:** minor injury needing first aid, or equipment damage causing disruption.
+- **Accident:** a serious event causing injury or major equipment damage.
+- **First aid case:** first aid on site, no further treatment, no time off.
+- **Minor injury:** first aid, no further treatment, but **time off work**.
+- **Major injury:** significant medical attention beyond first aid. **A formal investigation is required.**
+
+**Rules the app would apply**
+
+| Rule in the policy | In the app |
+|---|---|
+| Record within **24 hours** of happening or being noticed | The form takes the date and time of the event. A report made over 24 hours later is flagged "Late report". |
+| Reports stay **Open** until every corrective action is done | Status **Open** or **Closed**. Closing needs all actions on page 2 marked complete. |
+| Corrective actions must be **allocated to a team member** | The action table needs a responsible person for each action. |
+| Near miss that could have caused **major** injury, or any accident or incident causing **minor or major** injury: signed off by the **General Manager** | Sign-off by the General Manager. |
+| Near miss with **minor** potential: signed off by the **Health & Safety Manager** | Sign-off by the Health & Safety Manager. |
+| H&S manager or GM decides whether a **formal investigation** is needed or **WorkSafe** must be told | The two Yes/No questions on page 2. A **Major injury** pre-ticks "investigation required". |
+| **Open** and **new this month** reports are discussed at the **monthly H&S meeting** (1st Wednesday) | A "Monthly meeting" list: everything Open plus everything new this month, printable or exported. |
+| Reports **open after 4 weeks** go to the General Manager | A report open over 4 weeks appears in **Needs Attention**. |
+
+New open questions this raises:
+1. **Who are the General Manager and the Health & Safety Manager** in the app? Specific
+   people, or just "an Owner" and "an Admin"? (Earlier you said an Admin or Owner
+   signs off page 2.) The sign-off person could be a setting.
+2. **Monthly meeting list:** wanted as a screen, an exported file, or both?
+3. **Report numbers** are one running count (already decided).
+
 ## 9. Questions still open
 
 1. Is a rating of **5** amber (my suggestion) or green? (None appears in the register.)
