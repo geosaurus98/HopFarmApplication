@@ -114,6 +114,33 @@ Open questions are in section 5.
   visitor menu (Hazard Register). Saved in a **Visitors** tab; works offline
   and uploads when the tablet is online.
 
+## 4c. Existing paper H&S documents (from Jason's contact sheet)
+
+The sheet shows the farm's current paper documents. It is too small to read the
+fields, so each one needs sending on its own (Word or PDF) before building.
+What it shows:
+
+- **Four forms:** Near Miss Report, Accident Report, Safety Observation and
+  Hazard Reporting Form. These become the four H&S forms.
+- **Risk rating pages** (red, amber, green tables). Likely the matrix used to
+  rate a hazard; the Hazard Register would show the same colours.
+- **About twenty pages of policies and procedures** in the farm's standard
+  layout. These become **Policies** and **S.O.P's** (read only).
+
+How each would work:
+
+| Item | Plan |
+|---|---|
+| Near-miss, Accident, Safety Observation forms | Same questions as the paper form, filled in on the tablet; works offline; emailed straight away to the H&S address; kept in a tab so they can be listed and exported. |
+| New Hazard Form | Same, plus the risk rating. Goes to an approver before it appears on the Hazard Register (to confirm). |
+| Hazard Register | Read-only list, colour-coded by rating, newest first. Also shown to visitors. |
+| Policies, S.O.P's | A list of PDFs, one tab in the sheet (title, group, link). Open in the app. Reading offline needs the PDFs kept on the tablet. Hosting them on Google Drive costs no Netlify deploys. |
+| Videos | List of YouTube or Vimeo links, same tab idea. |
+
+Questions: Which documents are policies and which are S.O.P's? Can I have each
+form as a file? Who approves a new hazard? Are PDFs kept on Drive (easy to
+replace) or inside the app (work offline, but each change is a deploy)?
+
 ## 5. Still needed
 
 - Timesheet:
