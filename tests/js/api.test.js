@@ -159,7 +159,7 @@ test('validation rejects bad samples and leaves without losing the rest of the b
     { table: 'Samples', id: 'bad id!', patch: {} },
   ]);
   assert.deepEqual(res.results.map((r) => r.ok), [false, false, true, false, false, false, false, true, false, false]);
-  assert.match(res.results[0].error, /Bag ID/);
+  assert.match(res.results[0].error, /Sample ID/);
   assert.match(res.results[1].error, /Unknown block/);
   assert.match(res.results[3].error, /0 or more/);
   assert.match(res.results[4].error, /blank/);
@@ -360,7 +360,7 @@ test('data quality report and spreadsheet menu exports', () => {
   g.addRow('LeafAnalysis', { LeafAnalysisID: 'orphan-leaf', SampleID: 'ghost', LeafNumber: 1, ...counts() });
   g.gs.buildDataQualityReport();
   const issues = g.table('Report_DataQuality').map((r) => r.Issue).join('\n');
-  for (const e of ['does not exist', 'no leaf records', 'Bag ID also used', 'unusually high', 'Completed below target']) {
+  for (const e of ['does not exist', 'no leaf records', 'Sample ID also used', 'unusually high', 'Completed below target']) {
     assert.match(issues, new RegExp(e));
   }
   g.gs.buildLeafExport();
@@ -1122,14 +1122,14 @@ test('H&S accident report: validated, flagged when late or major, emailed, and l
   assert.equal(list.reports[0].details.severity !== undefined, true);
 });
 
-test('Bag ID accepts text up to 16 characters, is required, and whole numbers stay numbers', () => {
+test('Sample ID accepts text up to 16 characters, is required, and whole numbers stay numbers', () => {
   const g = createSeededGas();
   const r = (id, extra) => push(g, COL, [newSample(id, extra)]).results[0];
   assert.equal(r('sample-t1', { SampleNumber: 'AB-12 x' }).ok, true);
   assert.equal(r('sample-t2', { SampleNumber: '  1050 ' }).ok, true);
   assert.equal(r('sample-t3', { SampleNumber: '1234567890123456' }).ok, true);
   assert.match(r('sample-t4', { SampleNumber: '12345678901234567' }).error, /at most 16/);
-  assert.match(r('sample-t5', { SampleNumber: '   ' }).error, /Bag ID is required/);
+  assert.match(r('sample-t5', { SampleNumber: '   ' }).error, /Sample ID is required/);
   const ids = g.table('Samples').map((s) => s.SampleNumber);
   assert.deepEqual(ids.slice(0, 2), ['AB-12 x', 1050]);
 });

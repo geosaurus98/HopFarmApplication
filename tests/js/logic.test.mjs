@@ -65,7 +65,7 @@ test('sample validation and duplicate bag warning', () => {
   const ok = { SampleNumber: '1042', CollectionDate: '2026-11-03', BlockVarietyID: 'A1', AreaHaAtCollection: 7.84 };
   assert.deepEqual(L.validateSample(ok, '2026-11-05'), {});
   assert.ok(L.validateSample({ ...ok, SampleNumber: '' }, '2026-11-05').SampleNumber);
-  assert.deepEqual(L.validateSample({ ...ok, SampleNumber: 'A-12b' }, '2026-11-05'), {}, 'text Bag IDs are fine');
+  assert.deepEqual(L.validateSample({ ...ok, SampleNumber: 'A-12b' }, '2026-11-05'), {}, 'text Sample IDs are fine');
   assert.ok(L.validateSample({ ...ok, SampleNumber: '12345678901234567' }, '2026-11-05').SampleNumber, 'more than 16 characters');
   assert.deepEqual(L.validateSample({ ...ok, SampleNumber: '1234567890123456' }, '2026-11-05'), {}, '16 characters is allowed');
   assert.ok(L.validateSample({ ...ok, SampleNumber: '   ' }, '2026-11-05').SampleNumber, 'blank is refused');

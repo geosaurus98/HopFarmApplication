@@ -161,10 +161,11 @@ details summary { cursor: pointer; min-height: 44px; display: flex; align-items:
 .list { display: flex; flex-direction: column; gap: .5rem; margin-top: .5rem; }
 .sample-card { display: flex; align-items: center; gap: 1rem; padding: .75rem 1rem; min-height: 72px; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); color: var(--text); text-decoration: none; }
 .sample-card:active { border-color: var(--green); }
-.sample-card .bag { display: flex; flex-direction: column; align-items: center; min-width: 64px; }
-.sample-card .bag strong { font-size: 1.5rem; }
-.sample-card .grow { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-@media (max-width: 480px) { .sample-card { gap: .6rem; padding: .6rem .7rem; } .sample-card .bag { min-width: 44px; } .sample-card .pill { white-space: normal; text-align: center; } }
+.sample-card .bag { display: flex; flex-direction: column; align-items: center; flex: 0 1 7rem; min-width: 44px; max-width: 7rem; }
+.sample-card .bag strong { font-size: 1.5rem; max-width: 100%; text-align: center; line-height: 1.15; overflow-wrap: anywhere; }
+.sample-card .bag strong.long { font-size: 1.05rem; }
+.sample-card .grow { flex: 1 1 8rem; min-width: 8rem; overflow-wrap: anywhere; }
+@media (max-width: 480px) { .sample-card { gap: .6rem; padding: .6rem .7rem; } .sample-card .bag { flex-basis: 5rem; max-width: 5rem; } .sample-card .grow { min-width: 6rem; } .sample-card .pill { white-space: normal; text-align: center; } }
 .sample-card .title { font-weight: 700; }
 .sample-card .right { text-align: right; display: flex; flex-direction: column; gap: .25rem; align-items: flex-end; }
 
