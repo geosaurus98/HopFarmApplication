@@ -889,7 +889,7 @@ async function viewSampleList(tab) {
     const photoCounts = shown.map((s, i) => [s.SamplePhoto1, s.SamplePhoto2].filter(Boolean).length + leafRows[i].filter((l) => l.LeafPhoto).length);
     mount(listEl,
       ...shown.map((s, i) => h('a', { class: 'sample-card', href: `#/sample/${s.SampleID}` },
-        h('div', { class: 'bag' }, h('span', { class: 'muted small' }, 'Bag'), h('strong', {}, String(s.SampleNumber))),
+        h('div', { class: 'bag' }, h('span', { class: 'muted small' }, 'Bag'), h('strong', { class: String(s.SampleNumber).length > 5 ? 'long' : '' }, String(s.SampleNumber))),
         h('div', { class: 'grow' },
           h('div', { class: 'title' }, `${s.Block} - ${s.Variety}`),
           h('div', { class: 'muted small' }, `${fmtDate(s.CollectionDate)} · ${nameOf(s.CollectorEmail)}`)),
