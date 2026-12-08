@@ -333,7 +333,7 @@ function applyFormatsAndValidation_() {
   columnRange_(samples, 'AreaHaAtCollection').setNumberFormat('0.00');
   ['TargetLeafCount', 'ActualLeafCount'].forEach(h =>
     columnRange_(samples, h).setNumberFormat('0'));
-  columnRange_(samples, 'SampleNumber').setNumberFormat('@'); // Bag ID: text allowed
+  columnRange_(samples, 'SampleNumber').setNumberFormat('@'); // Sample ID: text allowed
   ['AnalysisStartedAt', 'AnalysisCompletedAt', 'CreatedAt', 'UpdatedAt'].forEach(h =>
     columnRange_(samples, h).setNumberFormat('yyyy-mm-dd hh:mm:ss'));
 
@@ -480,9 +480,9 @@ function helpContent_() {
     ['Identification', 'Other beneficial organisms',
      'Predatory thrips, predatory midge larvae (orange maggots in mite colonies), predatory bugs, spiders. Count under "Beneficials" and choose or type the type. If unsure, add a leaf comment and photo.'],
     ['How to', 'Collecting a sample in the field',
-     '1) Before leaving Wi-Fi, open the app and check it says "All changes synced". 2) Tap New Mite Sample. 3) Enter the number written on the bag. 4) Choose the block and variety — the app shows how many leaves to collect. 5) Add comments or photos if something is unusual. 6) Tap Save sample. It is stored on the tablet even with no signal.'],
+     '1) Before leaving Wi-Fi, open the app and check it says "All changes synced". 2) Tap New Mite Sample. 3) Enter the Sample ID written on the sample. 4) Choose the block and variety — the app shows how many leaves to collect. 5) Add comments or photos if something is unusual. 6) Tap Save sample. It is stored on the tablet even with no signal.'],
     ['How to', 'Analysing a sample in the office',
-     '1) Open Analyse Samples and choose the sample. 2) Check the bag number matches. 3) Tap Start analysis. 4) Enter the five counts (PP, 2SM, PP eggs, 2SM eggs, Beneficials) and tap Save & next leaf — the next leaf opens automatically. 5) To pause, tap Save & stop (or Stop without saving on an empty leaf). Nothing is lost. 6) When all leaves are done, tap Complete analysis.'],
+     '1) Open Analyse Samples and choose the sample. 2) Check the Sample ID matches. 3) Tap Start analysis. 4) Enter the five counts (PP, 2SM, PP eggs, 2SM eggs, Beneficials) and tap Save & next leaf — the next leaf opens automatically. 5) To pause, tap Save & stop (or Stop without saving on an empty leaf). Nothing is lost. 6) When all leaves are done, tap Complete analysis.'],
     ['How to', 'Zero means "looked and found none"',
      'Enter 0 when you have checked the leaf and found none of that organism. Blank counts cannot be saved, so a blank can never be mistaken for zero. The "Blanks → 0" button fills every empty count with 0 in one tap.'],
     ['How to', 'Syncing and offline use',
@@ -788,7 +788,7 @@ function dataQualityList_() {
 
   const seen = {};
   samples.forEach(s => {
-    const label = 'Bag ' + s.SampleNumber + ' · ' + s.Block + ' - ' + s.Variety;
+    const label = 'Sample ' + s.SampleNumber + ' · ' + s.Block + ' - ' + s.Variety;
     const n = (leavesBySample[s.SampleID] || []).length;
     ['SampleNumber', 'CollectionDate', 'CollectorEmail', 'BlockVarietyID', 'TargetLeafCount', 'Status']
       .forEach(f => { if (s[f] === '' || s[f] === null) add('ERROR', 'Samples', s.SampleID, label, f + ' is blank', s.SampleID); });
@@ -813,7 +813,7 @@ function dataQualityList_() {
     if (s.Status === STATUS.AWAITING && n > 0) add('WARN', 'Samples', s.SampleID, label, 'Has leaf records but status is still Awaiting Analysis', s.SampleID);
     if (s.Status !== STATUS.CANCELLED) {
       const key = s.Season + '|' + String(s.SampleNumber).trim().toLowerCase();
-      if (seen[key]) add('WARN', 'Samples', s.SampleID, label, 'Bag ID also used by another sample in season ' + s.Season, s.SampleID);
+      if (seen[key]) add('WARN', 'Samples', s.SampleID, label, 'Sample ID also used by another sample in season ' + s.Season, s.SampleID);
       else seen[key] = s.SampleID;
     }
   });
@@ -821,7 +821,7 @@ function dataQualityList_() {
   const leafKeys = {};
   leaves.forEach(l => {
     const owner = sampleById[l.SampleID];
-    const label = (owner ? 'Bag ' + owner.SampleNumber + ' · ' + owner.Block + ' - ' + owner.Variety : 'Sample ' + l.SampleID) + ' · Leaf ' + l.LeafNumber;
+    const label = (owner ? 'Sample ' + owner.SampleNumber + ' · ' + owner.Block + ' - ' + owner.Variety : 'Sample ' + l.SampleID) + ' · Leaf ' + l.LeafNumber;
     const sid = owner ? l.SampleID : '';
     if (!sampleIds.has(l.SampleID)) add('ERROR', 'LeafAnalysis', l.LeafAnalysisID, label, 'Leaf belongs to a sample that does not exist');
     const key = l.SampleID + '|' + l.LeafNumber;
@@ -1237,7 +1237,7 @@ function linkCopiedSheets_(setupUrl, plantUrl) {
     '2. Send the /exec address so the app can be switched over.\n3. Hop Farm → Turn on weekly backup.';
 }
 
-/** Orders Bag IDs the way people expect: 2 before 10, A2 before A10. */
+/** Orders Sample IDs the way people expect: 2 before 10, A2 before A10. */
 function compareBags_(a, b) {
   return String(a).localeCompare(String(b), undefined, { numeric: true, sensitivity: 'base' });
 }

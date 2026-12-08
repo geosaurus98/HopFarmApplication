@@ -582,7 +582,7 @@ async function viewMites() {
   mount(main(),
     h('div', { class: 'page-head' }, h('h1', {}, 'Mite Monitoring'), h('a', { class: 'btn secondary small', href: '#/help/mites' }, 'Help')),
     h('div', { class: 'tiles two' },
-      tile('#/new', 'New Mite Sample', 'Record a sample bag in the field', null, 'primary'),
+      tile('#/new', 'New Mite Sample', 'Record a sample in the field', null, 'primary'),
       tile('#/samples/queue', 'Analyse Samples', analyseSub, count(STATUS.AWAITING), w.awaiting ? 'attention' : '', 'analyseTile')),
     h('div', { class: 'tiles two' },
       tile('#/samples/progress', 'Samples In Progress', progressSub, count(STATUS.IN_PROGRESS), w.inProgress ? 'busy' : '', 'progressTile'),
@@ -743,7 +743,7 @@ async function viewSampleForm(id) {
     const dups = L.duplicateBags({ SampleID: existing?.SampleID, SampleNumber: bag.value, CollectionDate: date.value }, samples);
     dupBox.hidden = !(bag.value && dups.length);
     dupBox.textContent = dups.length
-      ? `Bag ${bag.value} has already been used this season (${dups.map((d) => `${d.Block} - ${d.Variety}, ${fmtDate(d.CollectionDate)}`).join('; ')}). Each bag needs its own ID.${/^\d+$/.test(bag.value.trim()) ? ` The next free number is ${L.nextFreeBag(date.value, samples)}.` : ''}`
+      ? `Sample ${bag.value} has already been used this season (${dups.map((d) => `${d.Block} - ${d.Variety}, ${fmtDate(d.CollectionDate)}`).join('; ')}). Each sample needs its own ID.${/^\d+$/.test(bag.value.trim()) ? ` The next free number is ${L.nextFreeBag(date.value, samples)}.` : ''}`
       : '';
   }
 
@@ -768,7 +768,7 @@ async function viewSampleForm(id) {
     form.querySelectorAll('.field').forEach((f) => f.classList.toggle('has-error', !!f.querySelector('.error')?.textContent));
     if (!errors.SampleNumber && (!existing || String(existing.SampleNumber) !== String(draft.SampleNumber))
       && L.duplicateBags({ SampleID: existing?.SampleID, SampleNumber: draft.SampleNumber, CollectionDate: draft.CollectionDate }, samples).length) {
-      errors.SampleNumber = `Bag ${draft.SampleNumber} is already used this season.${/^\d+$/.test(String(draft.SampleNumber).trim()) ? ` The next free number is ${L.nextFreeBag(draft.CollectionDate, samples)}.` : ''}`;
+      errors.SampleNumber = `Sample ${draft.SampleNumber} is already used this season.${/^\d+$/.test(String(draft.SampleNumber).trim()) ? ` The next free number is ${L.nextFreeBag(draft.CollectionDate, samples)}.` : ''}`;
     }
     form.querySelectorAll('[data-error-for]').forEach((el) => { el.textContent = errors[el.dataset.errorFor] || ''; });
     form.querySelectorAll('.field').forEach((f) => f.classList.toggle('has-error', !!f.querySelector('.error')?.textContent));
@@ -783,7 +783,7 @@ async function viewSampleForm(id) {
       ...(blockChanged ? L.blockSnapshot(b) : {}),
     };
     const photos = [photo1.newPhoto, photo2.newPhoto].filter(Boolean)
-      .map((p) => ({ ...p, label: `Bag ${values.SampleNumber}` }));
+      .map((p) => ({ ...p, label: `Sample ${values.SampleNumber}` }));
 
     if (existing) {
       const patch = {};
@@ -812,13 +812,13 @@ async function viewSampleForm(id) {
 
   mount(main(),
     h('div', { class: 'page-head' },
-      h('h1', {}, existing ? `Edit bag ${existing.SampleNumber}` : 'New Mite Sample'),
+      h('h1', {}, existing ? `Edit sample ${existing.SampleNumber}` : 'New Mite Sample'),
       existing ? h('a', { class: 'btn secondary', href: `#/sample/${existing.SampleID}` }, 'Cancel') : h('a', { class: 'btn secondary', href: '#/' }, 'Cancel')),
     form);
   mount(form,
     h('div', { class: 'grid-2' },
       h('div', {},
-        field('Bag ID', bag, { hint: 'The ID written on the sample bag. Letters and numbers, up to 16 characters.' }),
+        field('Sample ID', bag, { hint: 'The ID written on the sample. Letters and numbers, up to 16 characters.' }),
         dupBox,
         field('Block and variety', blockSel, { hint: blockLocked ? 'Locked because analysis has started.' : '' }),
         field('Collection date', date),
@@ -834,11 +834,11 @@ function savedSampleScreen(s) {
   mount(main(),
     h('div', { class: 'card center' },
       h('div', { class: 'big-tick' }, '✓'),
-      h('h1', {}, `Bag ${s.SampleNumber} saved`),
+      h('h1', {}, `Sample ${s.SampleNumber} saved`),
       h('ol', { class: 'collect-steps' },
         h('li', {}, 'Collect ', h('strong', { id: 'collectLeaves' }, `${s.TargetLeafCount} leaves`), ` from ${s.Block} - ${s.Variety}.`),
-        h('li', {}, 'Seal the bag.'),
-        h('li', {}, 'Make sure the bag is clearly labelled with ', h('strong', {}, `bag ${s.SampleNumber}`), '.')),
+        h('li', {}, 'Seal the sample.'),
+        h('li', {}, 'Make sure the sample is clearly labelled with ', h('strong', {}, `sample ${s.SampleNumber}`), '.')),
       h('p', { class: 'muted' }, navigator.onLine ? 'It will upload in a moment.' : 'Saved on this tablet. It will upload automatically when you are back in Wi-Fi.'),
       h('div', { class: 'row center wrap' },
         h('button', { class: 'btn primary big', type: 'button', onclick: () => render() }, 'Record another sample'),
@@ -889,7 +889,7 @@ async function viewSampleList(tab) {
     const photoCounts = shown.map((s, i) => [s.SamplePhoto1, s.SamplePhoto2].filter(Boolean).length + leafRows[i].filter((l) => l.LeafPhoto).length);
     mount(listEl,
       ...shown.map((s, i) => h('a', { class: 'sample-card', href: `#/sample/${s.SampleID}` },
-        h('div', { class: 'bag' }, h('span', { class: 'muted small' }, 'Bag'), h('strong', {}, String(s.SampleNumber))),
+        h('div', { class: 'bag' }, h('span', { class: 'muted small' }, 'Sample'), h('strong', { class: String(s.SampleNumber).length > 5 ? 'long' : '' }, String(s.SampleNumber))),
         h('div', { class: 'grow' },
           h('div', { class: 'title' }, `${s.Block} - ${s.Variety}`),
           h('div', { class: 'muted small' }, `${fmtDate(s.CollectionDate)} · ${nameOf(s.CollectorEmail)}`)),
@@ -907,7 +907,7 @@ async function viewSampleList(tab) {
     h('div', { class: 'page-head' }, h('h1', {}, cfg.title),
       tab === 'mine' ? h('a', { class: 'btn primary', href: '#/new' }, '+ New sample') : null),
     h('div', { class: 'filters' },
-      h('input', { type: 'search', placeholder: 'Search Bag ID, block, variety, collector, date…', value: f.q, oninput: (e) => { f.q = e.target.value; refresh(); } }),
+      h('input', { type: 'search', placeholder: 'Search Sample ID, block, variety, collector, date…', value: f.q, oninput: (e) => { f.q = e.target.value; refresh(); } }),
       sel('season', 'All seasons', seasons),
       sel('block', 'All blocks', blocks),
       statuses.length > 1 ? sel('status', 'All statuses', statuses) : null),
@@ -976,7 +976,7 @@ async function viewSample(id) {
 
   mount(main(),
     h('div', { class: 'page-head' },
-      h('div', {}, h('h1', {}, `Bag ${s.SampleNumber} · ${s.Block} - ${s.Variety}`),
+      h('div', {}, h('h1', {}, `Sample ${s.SampleNumber} · ${s.Block} - ${s.Variety}`),
         h('div', { class: 'row' }, statusPill(s.Status), pendingIds.has(id) ? h('span', { class: 'pill warn' }, 'Not yet uploaded') : null))),
     actions,
     h('div', { class: 'grid-2' },
@@ -1148,7 +1148,7 @@ async function viewLeaf(sampleId, leafId) {
       LeafComment: comment.value.trim(),
       LeafPhoto: photo.value,
     };
-    const photos = photo.newPhoto ? [{ ...photo.newPhoto, label: `Bag ${s.SampleNumber} leaf ${draft.LeafNumber}` }] : [];
+    const photos = photo.newPhoto ? [{ ...photo.newPhoto, label: `Sample ${s.SampleNumber} leaf ${draft.LeafNumber}` }] : [];
     const changes = [];
     if (s.Status === STATUS.AWAITING) {
       const patch = { Status: STATUS.IN_PROGRESS, AnalysisStartedAt: nowIso(), AnalysisStartedBy: me() };
@@ -1211,7 +1211,7 @@ async function viewLeaf(sampleId, leafId) {
   mount(main(),
     h('div', { class: 'leaf-head' },
       h('div', {},
-        h('div', { class: 'leaf-sample' }, `Bag ${s.SampleNumber} · ${s.Block} - ${s.Variety}`),
+        h('div', { class: 'leaf-sample' }, `Sample ${s.SampleNumber} · ${s.Block} - ${s.Variety}`),
         h('div', { class: 'muted' }, `${p.analysed} of ${p.target} leaves done${p.reached ? ' — target reached ✓' : ''}`)),
       h('div', { class: 'row' },
         h('button', { type: 'button', class: 'btn secondary small', id: 'leafHelp', onclick: showHelp }, '? Help'),
@@ -1272,12 +1272,12 @@ async function viewComplete(id) {
     };
     await db.saveChanges([{ table: 'Samples', record: { ...s, ...patch }, patch }]);
     syncSoon();
-    toast(`Bag ${s.SampleNumber} analysis complete.`);
+    toast(`Sample ${s.SampleNumber} analysis complete.`);
     go(`#/sample/${id}`);
   }
 
   mount(main(),
-    h('div', { class: 'page-head' }, h('h1', {}, `Complete analysis — bag ${s.SampleNumber}`)),
+    h('div', { class: 'page-head' }, h('h1', {}, `Complete analysis — sample ${s.SampleNumber}`)),
     form);
   mount(form,
       h('p', { class: 'target-line' }, h('strong', {}, `${p.analysed} of ${p.target}`), ' target leaves analysed.'),
@@ -1417,7 +1417,7 @@ function weekBars(points, measure) {
   const sy = (v) => base - (v / max) * (H - pad.t - pad.b);
   const describe = (p) => (p.label
     ? `${fmtDate(p.date)} · ${p.label}: ${fmtNum(p.value)} ${measure.short}`
-    : `${fmtDate(p.date)} · bag ${p.sample.SampleNumber}: ${fmtNum(p.value)} ${measure.short} per leaf`);
+    : `${fmtDate(p.date)} · sample ${p.sample.SampleNumber}: ${fmtNum(p.value)} ${measure.short} per leaf`);
   const readout = h('div', { class: 'chart-readout', 'aria-live': 'polite' }, `Latest: ${describe(points[n - 1])}`);
   const every = Math.ceil(n / 7);
   const bars = [];
@@ -1453,7 +1453,7 @@ function trendTable(series, leafCount) {
   return h('details', { class: 'chart-table' },
     h('summary', {}, 'Show the numbers'),
     h('div', { class: 'table-wrap' }, h('table', {},
-      h('thead', {}, h('tr', {}, h('th', {}, 'Date'), h('th', {}, 'Bag'), h('th', {}, 'Leaves'), series.map(({ m }) => h('th', {}, `${m.short} / leaf`)))),
+      h('thead', {}, h('tr', {}, h('th', {}, 'Date'), h('th', {}, 'Sample'), h('th', {}, 'Leaves'), series.map(({ m }) => h('th', {}, `${m.short} / leaf`)))),
       h('tbody', {}, rows.map((p, i) => h('tr', {},
         h('td', {}, fmtDate(p.date)), h('td', {}, String(p.sample.SampleNumber)),
         h('td', {}, String(leafCount(p.sample.SampleID))),

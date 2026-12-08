@@ -175,7 +175,7 @@ export function blockLabel(b) {
 }
 
 export function sampleLabel(s) {
-  return `Bag ${s.SampleNumber} · ${s.Block} - ${s.Variety}`;
+  return `Sample ${s.SampleNumber} · ${s.Block} - ${s.Variety}`;
 }
 
 const isBlank = (v) => v === '' || v === null || v === undefined;
@@ -211,21 +211,21 @@ export function highCounts(leaf) {
 
 export const BAG_ID_MAX = 16;
 
-/** A Bag ID is text of 1 to 16 characters. Plain whole numbers (7, 1042) stay numbers so older data and sorting are unchanged. */
+/** A Sample ID is text of 1 to 16 characters. Plain whole numbers (7, 1042) stay numbers so older data and sorting are unchanged. */
 export function normaliseBagId(v) {
   const t = String(v === null || v === undefined ? '' : v).trim().replace(/\s+/g, ' ');
   return /^[1-9]\d{0,14}$/.test(t) ? Number(t) : t;
 }
 
-/** Orders Bag IDs the way people expect: 2 before 10, and A2 before A10. */
+/** Orders Sample IDs the way people expect: 2 before 10, and A2 before A10. */
 export function compareBags(a, b) {
   return String(a).localeCompare(String(b), undefined, { numeric: true, sensitivity: 'base' });
 }
 
 export function validateSample(s, today = todayLocal()) {
   const errors = {};
-  if (isBlank(String(s.SampleNumber ?? '').trim())) errors.SampleNumber = 'Enter the Bag ID written on the sample bag.';
-  else if (String(s.SampleNumber).trim().length > BAG_ID_MAX) errors.SampleNumber = `Bag ID can be at most ${BAG_ID_MAX} characters.`;
+  if (isBlank(String(s.SampleNumber ?? '').trim())) errors.SampleNumber = 'Enter the Sample ID written on the sample.';
+  else if (String(s.SampleNumber).trim().length > BAG_ID_MAX) errors.SampleNumber = `Sample ID can be at most ${BAG_ID_MAX} characters.`;
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(s.CollectionDate || ''))) errors.CollectionDate = 'Choose the collection date.';
   else if (s.CollectionDate > today) errors.CollectionDate = 'Collection date cannot be in the future.';
   if (isBlank(s.BlockVarietyID)) errors.BlockVarietyID = 'Choose the block and variety.';
@@ -233,14 +233,14 @@ export function validateSample(s, today = todayLocal()) {
   return errors;
 }
 
-/** Other non-cancelled samples in the same season with the same bag number. */
+/** Other non-cancelled samples in the same season with the same Sample ID. */
 export function duplicateBags(sample, samples) {
   const season = seasonOf(sample.CollectionDate);
   return samples.filter((o) => o.SampleID !== sample.SampleID && o.Status !== STATUS.CANCELLED &&
     String(o.SampleNumber).trim().toLowerCase() === String(sample.SampleNumber).trim().toLowerCase() && (o.Season || seasonOf(o.CollectionDate)) === season);
 }
 
-/** The next bag number not yet used this season (the highest so far, plus one). */
+/** The next Sample ID number not yet used this season (the highest so far, plus one). */
 export function nextFreeBag(collectionDate, samples) {
   const season = seasonOf(collectionDate);
   const used = samples.filter((o) => o.Status !== STATUS.CANCELLED && (o.Season || seasonOf(o.CollectionDate)) === season)
