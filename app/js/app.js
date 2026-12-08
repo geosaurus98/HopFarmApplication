@@ -6,6 +6,7 @@ import { h, svg, mount, toast, confirmDialog, choiceDialog, contentDialog, fmtDa
 import { DEFAULT_API_URL, APP_VERSION, IS_LIVE_APP, LIVE_API_URL, PREVIOUS_API_URLS, MOVED_API_URLS } from './config.js';
 import { initPlant, plantRoutes } from './plant.js';
 import { initRegister } from './register.js';
+import { initPolicies } from './policies.js';
 import { initHs, flushHsReports } from './hs.js';
 import { initMenus, menuRoutes, visitorRoutes, flushVisitors } from './menus.js';
 import { MITE_HELP, PLANT_HELP, sheetHelp, helpSection } from './help.js';
@@ -40,6 +41,7 @@ async function boot() {
   initMenus({ main, go, session: () => session });
   initHs({ main, go, session: () => session });
   initRegister({ main, go, session: () => session });
+  initPolicies({ main, go, session: () => session });
   // Ask the browser not to evict our data under storage pressure.
   navigator.storage?.persist?.().catch(() => {});
 
@@ -224,8 +226,8 @@ const SKIP_ON_BACK = [/^#\/new$/, /^#\/edit\//, /^#\/leaf\//, /^#\/complete\//, 
 const PARENTS = [
   [/^#\/samples\//, '#/mites'], [/^#\/sample\//, '#/mites'], [/^#\/reports$/, '#/mites'], [/^#\/mites$/, '#/'],
   [/^#\/help\/.+/, '#/help'], [/^#\/help$/, '#/'],
-  [/^#\/hs\/report\//, '#/hs/reports'], [/^#\/hs\//, '#/hs'], [/^#\/hs$/, '#/'], [/^#\/timesheets$/, '#/'],
-  [/^#\/visitor\/hazards$/, '#/visitor/menu'],
+  [/^#\/hs\/report\//, '#/hs/reports'], [/^#\/hs\/policy\//, '#/hs/policies'], [/^#\/hs\/policies-reads$/, '#/hs/policies'], [/^#\/hs\//, '#/hs'], [/^#\/hs$/, '#/'], [/^#\/timesheets$/, '#/'],
+  [/^#\/visitor\/hazards$/, '#/visitor/menu'], [/^#\/visitor\/policies$/, '#/visitor/menu'], [/^#\/visitor\/policy\//, '#/visitor/policies'],
   [/^#\/plant-reports$/, '#/plant-health'], [/^#\/plants$/, '#/plant-health'], [/^#\/plant\//, '#/plant-health'], [/^#\/plant-health$/, '#/'],
 ];
 const navStack = [];

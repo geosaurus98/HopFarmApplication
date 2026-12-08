@@ -38,6 +38,7 @@ function doPost(e) {
     const who = identify_(body);
     // Actions a set-up tablet can do before anyone has picked their name.
     if (body.action === 'workers') return json_({ ok: true, workers: workersFor_(who), environment: environment_() });
+    if (body.action === 'policies') return json_(Object.assign({ ok: true }, policiesFor_(who)));
     if (body.action === 'hazards') return json_({ ok: true, hazards: hazardsFor_(who) });
     if (body.action === 'visitorSignIn') return json_(Object.assign({ ok: true }, visitorSignIn_(who, body)));
     if (body.action === 'registerWorker') return json_(Object.assign({ ok: true, environment: environment_() }, registerWorker_(who, body)));
@@ -60,6 +61,8 @@ function doPost(e) {
       case 'hsConfig': return json_({ ok: true, allowAnonymous: settingBool_('AllowAnonymousReports') });
       case 'hsReport': return json_(Object.assign({ ok: true }, hsReport_(user, body.report || {})));
       case 'hsReviewHazard': return json_(Object.assign({ ok: true }, hsReviewHazard_(user, body)));
+      case 'policyRead': return json_(Object.assign({ ok: true }, policyRead_(user, body)));
+      case 'policyReads': return json_({ ok: true, policies: policyReadsSummary_(user) });
       case 'hsList': return json_({ ok: true, reports: hsList_(user, body) });
       case 'listUsers': return json_({ ok: true, users: requireOwner_(user) && readTable_('Users').map(adminUser_) });
       case 'saveUser': return json_(Object.assign({ ok: true }, saveUser_(user, body.user || {}, !!body.isNew)));
@@ -320,6 +323,65 @@ function hsEmail_(type, rec, d, user) {
   } catch (e) {
     return false;
   }
+}
+
+// ---------------------------------------------------------------------------
+// Policies and read records
+// ---------------------------------------------------------------------------
+function policyRows_() {
+  return readTable_('Policies').filter(p => toBool_(p.Active) && String(p.PolicyID || '').trim())
+    .sort((a, b) => (Number(a.SortOrder) || 0) - (Number(b.SortOrder) || 0));
+}
+
+/**
+ * The policies. A signed-in person gets all active policies and whether they have read the current
+ * version of each. A visitor's tablet (nobody signed in) gets only the policies marked for visitors.
+ */
+function policiesFor_(who) {
+  if (!who.user && !who.device) throw authError_('This tablet is not set up.');
+  const me = who.user ? String(who.user.UserEmail).toLowerCase() : '';
+  const reads = me ? readTable_('PolicyReads').filter(r => String(r.UserEmail).toLowerCase() === me) : [];
+  const list = policyRows_().filter(p => who.user || toBool_(p.VisitorVisible)).map(p => {
+    const version = String(p.Version);
+    const read = reads.filter(r => r.PolicyID === p.PolicyID && String(r.Version) === version)[0];
+    return { id: p.PolicyID, title: p.Title, version: version, versionDate: isoDate_(p.VersionDate), group: p.Group || 'Policy',
+      body: String(p.Body || ''), read: !!read, readAt: read ? isoDate_(read.ReadAt) : '' };
+  });
+  return { policies: list, unread: who.user ? list.filter(p => !p.read).length : 0 };
+}
+
+/** "I have read this": recorded once for each person and version. */
+function policyRead_(user, body) {
+  const p = policyRows_().filter(x => x.PolicyID === String(body.policyId || ''))[0];
+  if (!p) throw new Error('That policy was not found.');
+  if (String(body.version) !== String(p.Version)) throw new Error('This policy has just been updated. Go back and read the new version.');
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    const me = String(user.UserEmail).toLowerCase();
+    if (readTable_('PolicyReads').some(r => r.PolicyID === p.PolicyID && String(r.Version) === String(p.Version) && String(r.UserEmail).toLowerCase() === me)) {
+      return { recorded: true, duplicate: true };
+    }
+    appendRows_('PolicyReads', [{ ReadID: Utilities.getUuid(), PolicyID: p.PolicyID, Version: String(p.Version), UserEmail: user.UserEmail,
+      UserName: displayName_(user), ReadAt: new Date() }], ssFor_('PolicyReads'));
+  } finally {
+    lock.releaseLock();
+  }
+  return { recorded: true };
+}
+
+/** Admins: for each policy, who has read the current version and who has not (active people only). */
+function policyReadsSummary_(user) {
+  requireAdmin_(user);
+  const people = readTable_('Users').filter(u => String(u.UserEmail || '').trim() && toBool_(u.Active));
+  const reads = readTable_('PolicyReads');
+  return policyRows_().map(p => {
+    const have = {};
+    reads.filter(r => r.PolicyID === p.PolicyID && String(r.Version) === String(p.Version)).forEach(r => { have[String(r.UserEmail).toLowerCase()] = r; });
+    return { id: p.PolicyID, title: p.Title, version: String(p.Version),
+      readBy: people.filter(u => have[String(u.UserEmail).toLowerCase()]).map(u => ({ name: displayName_(u), at: isoDate_(have[String(u.UserEmail).toLowerCase()].ReadAt) })),
+      notRead: people.filter(u => !have[String(u.UserEmail).toLowerCase()]).map(u => displayName_(u)).sort() };
+  });
 }
 
 // ---------------------------------------------------------------------------

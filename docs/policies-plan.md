@@ -1,6 +1,6 @@
 # Plan: Policies, S.O.P's and Videos
 
-Status: **plan only, nothing built.** Based on two sample policies from Jason
+Status: **built in 1.16.0 (text in the Policies tab, read records, unread badge, visitor policies, admin "who has read what").** Original plan follows. Based on two sample policies from Jason
 (*Blood and Bodily Fluids Policy*, version 1, 10/02/23, one page; *Bullying and
 Harassment Policy*, version 1, 07/03/23, four pages) and the 14 "Policies"
 buttons and "Videos" button on his H&S menu sketch.

@@ -425,6 +425,23 @@ test('shared tablet: collect offline, analyse leaf by leaf, complete, admin repo
     assert.equal(await page.$$eval('#hazardList .hazard-card', (c) => c.length), 1);
     await page.click('#backBtn');
     await page.waitForSelector('#hsMenu');
+    // Policies: unread badge, read one with its table, tap "I have read this".
+    await page.waitForSelector('#policiesBadge:not([hidden])');
+    assert.match(await page.textContent('#policiesBadge'), /14 to read/);
+    await page.click('text=Policies');
+    await page.waitForSelector('#policyList .report-row');
+    assert.equal(await page.$$eval('#policyList .report-row', (r) => r.length), 14);
+    await page.click('#policyList a:has-text("PPE Policy")');
+    await page.waitForSelector('#policyView .policy-table');
+    assert.equal(await page.$$eval('#policyView .policy-table tbody tr', (r) => r.length), 8);
+    await shot('01c5-policy');
+    await page.click('#policyReadBtn');
+    await page.waitForSelector('#policyList .report-row');
+    assert.equal(g.table('PolicyReads').length, 1);
+    assert.match(await page.textContent('#policyList a:has-text("PPE Policy")'), /Read/);
+    await page.click('#backBtn');
+    await page.waitForSelector('#hsMenu');
+    await page.waitForFunction(() => /13 to read/.test(document.querySelector('#policiesBadge').textContent));
     // Accident form with a mark on the body diagram.
     await page.click('text=Accident Form');
     await page.waitForSelector('#hsBody');
@@ -484,6 +501,18 @@ test('shared tablet: collect offline, analyse leaf by leaf, complete, admin repo
     await page.click('#hazard-20 summary');
     assert.match(await page.textContent('#hazard-20'), /Dry hops and hop dust/);
     await shot('01f-visitor-hazards');
+    await page.click('#backBtn');
+    await page.waitForSelector('#visitorMenu');
+    // Visitors see only two policies, and no "I have read this".
+    await page.click('#visitorPolicies');
+    await page.waitForSelector('#policyList .report-row');
+    assert.deepEqual(await page.$$eval('#policyList .report-row strong', (r) => r.map((x) => x.textContent)),
+      ['Near-miss/Accident/Incident Reporting Policy', 'Farm Hunting and Trapping Policy']);
+    await page.click('#policyList a >> nth=0');
+    await page.waitForSelector('#policyView .policy-img');
+    assert.equal(await page.isVisible('#policyReadBtn'), false);
+    await page.click('#backBtn');
+    await page.waitForSelector('#policyList');
     await page.click('#backBtn');
     await page.waitForSelector('#visitorMenu');
     await page.click('#visitorDone');

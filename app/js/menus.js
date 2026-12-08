@@ -5,6 +5,7 @@ import * as db from './db.js';
 import * as L from './logic.js';
 import { api, OfflineError } from './sync.js';
 import { h, mount, toast, field } from './ui.js';
+import { viewPolicyList, viewPolicy, viewPolicyReads, unreadCount, refreshUnread } from './policies.js';
 import { viewHazardRegister, viewVisitorRegister } from './register.js';
 import { viewHsForm, viewHsReports, viewHsReport, FORM_OF_PATH, flushHsReports } from './hs.js';
 
@@ -38,6 +39,9 @@ const bigTile = (href, label, cls, extra = {}) => h('a', { class: `tile big-tile
 export const menuRoutes = [
   [/^#\/hs$/, viewHs],
   [/^#\/hs\/hazard-register$/, viewHazardRegister],
+  [/^#\/hs\/policies$/, () => { if (!guard('Health & Safety')) viewPolicyList(); }],
+  [/^#\/hs\/policies-reads$/, viewPolicyReads],
+  [/^#\/hs\/policy\/([\w-]+)$/, (id) => { if (!guard('Health & Safety')) viewPolicy(id); }],
   [/^#\/hs\/reports$/, viewHsReports],
   [/^#\/hs\/report\/([\w-]+)$/, viewHsReport],
   [/^#\/hs\/([\w-]+)$/, viewHsPage],
@@ -50,6 +54,8 @@ export const visitorRoutes = [
   [/^#\/visitor\/sign-in$/, viewVisitorSignIn, false],
   [/^#\/visitor\/menu$/, viewVisitorMenu, false],
   [/^#\/visitor\/hazards$/, viewVisitorHazards, false],
+  [/^#\/visitor\/policies$/, () => (visitorName ? viewPolicyList({ visitor: true }) : ctx.go('#/visitor')), false],
+  [/^#\/visitor\/policy\/([\w-]+)$/, (id) => (visitorName ? viewPolicy(id, { visitor: true }) : ctx.go('#/visitor')), false],
 ];
 
 function guard(section) {
@@ -69,7 +75,17 @@ function viewHs() {
   flushHsReports().catch(() => {});
   mount(ctx.main(),
     h('h1', {}, 'Health & Safety Reporting'),
-    h('div', { class: 'tiles two big-tiles', id: 'hsMenu' }, HS_ITEMS.map(([path, label]) => bigTile(`#/hs/${path}`, label, 'hs'))),
+    h('div', { class: 'tiles two big-tiles', id: 'hsMenu' }, HS_ITEMS.map(([path, label]) => {
+      const tile = bigTile(`#/hs/${path}`, label, 'hs');
+      if (path === 'policies') {
+        const badge = h('span', { class: 'tile-badge', id: 'policiesBadge', hidden: true });
+        const show = (n) => { badge.textContent = `${n} to read`; badge.hidden = !n; };
+        tile.append(badge);
+        unreadCount().then(show);
+        refreshUnread(show);
+      }
+      return tile;
+    })),
     L.isAdminRole(ctx.session().user.Role) ? h('p', { class: 'center' }, h('a', { class: 'btn secondary', id: 'hsReportsLink', href: '#/hs/reports' }, 'Reports (admins)')) : null);
 }
 
@@ -179,6 +195,7 @@ function viewVisitorMenu() {
       h('p', { class: 'muted center' }, 'You are signed in. Please read the hazard register before you go onto the farm.'),
       h('div', { class: 'tiles two big-tiles', id: 'visitorMenu' },
         bigTile('#/visitor/hazards', 'Hazard Register', 'visitor', { id: 'visitorHazards' }),
+        bigTile('#/visitor/policies', 'Policies', 'visitor', { id: 'visitorPolicies' }),
         bigTile(INDUCTION_VIDEO_URL, 'Induction Video', 'visitor', { id: 'inductionAgain', target: '_blank', rel: 'noopener' })),
       h('p', { class: 'center' }, h('a', { class: 'btn secondary', id: 'visitorDone', href: '#/login', onclick: () => { visitorName = ''; } }, 'Finished'))));
 }

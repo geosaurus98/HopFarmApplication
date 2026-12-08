@@ -1184,3 +1184,53 @@ test('Hazard Register: seeded with the 36 hazards, readable by users and visitor
   assert.equal(g.post({ action: 'hsReviewHazard', ...ADMIN, reportId: 'haz-reg-0002', decision: 'decline', reason: 'Already covered' }).status, 'Declined');
   assert.equal(g.post({ action: 'hazards', ...COL }).hazards.length, 37);
 });
+
+test('Policies: seeded with the 14, read records per version, visitors see two, admins see who has read', () => {
+  const g = createSeededGas({ split: true });
+  g.gs.setupHopFarmWorkbook();
+  assert.equal(g.table('Policies').length, 14);
+  g.gs.setupHopFarmWorkbook();
+  assert.equal(g.table('Policies').length, 14, 'seeding never repeats');
+  const device = (() => { const r = g.post({ action: 'registerDevice', ...ADMIN, deviceName: 'Gate tablet' }); return { id: r.device.id, token: r.device.token }; })();
+
+  // Visitors see only the two policies marked for them, with no read information.
+  const v = g.post({ action: 'policies', device });
+  assert.equal(v.ok, true, v.error);
+  assert.deepEqual(v.policies.map((p) => p.title), ['Near-miss/Accident/Incident Reporting Policy', 'Farm Hunting and Trapping Policy']);
+  assert.equal(v.unread, 0);
+  assert.equal(g.post({ action: 'policies' }).ok, false);
+
+  // A signed-in person sees all 14, all unread, with the text.
+  let r = g.post({ action: 'policies', ...COL });
+  assert.equal(r.policies.length, 14);
+  assert.equal(r.unread, 14);
+  const ppe = r.policies.find((p) => p.id === 'ppe');
+  assert.match(ppe.body, /\| Field Assistant \|/);
+  assert.equal(ppe.version, '1.0');
+  assert.equal(ppe.versionDate, '2023-02-10');
+  assert.ok(r.policies.every((p) => !/<[a-z/]/.test(p.body)), 'no HTML left in the text');
+
+  // Reading is recorded once per version.
+  assert.equal(g.post({ action: 'policyRead', ...COL, policyId: 'glass', version: '1.0' }).ok, true);
+  assert.equal(g.post({ action: 'policyRead', ...COL, policyId: 'glass', version: '1.0' }).duplicate, true);
+  assert.equal(g.table('PolicyReads').length, 1);
+  r = g.post({ action: 'policies', ...COL });
+  assert.equal(r.unread, 13);
+  assert.equal(r.policies.find((p) => p.id === 'glass').read, true);
+  assert.equal(g.post({ action: 'policies', ...ADMIN }).unread, 14, 'each person has their own record');
+  assert.match(g.post({ action: 'policyRead', ...COL, policyId: 'glass', version: '0.9' }).error, /updated/);
+  assert.match(g.post({ action: 'policyRead', ...COL, policyId: 'nope', version: '1.0' }).error, /not found/);
+
+  // A new version makes it unread again for everyone.
+  const row = g.setup.sheets.Policies.data.findIndex((x) => x[0] === 'glass');
+  g.setup.sheets.Policies.data[row][2] = '2.0';
+  assert.equal(g.post({ action: 'policies', ...COL }).unread, 14);
+  assert.equal(g.post({ action: 'policyRead', ...COL, policyId: 'glass', version: '2.0' }).ok, true);
+
+  // Admins see who has and hasn't read; users cannot.
+  assert.equal(g.post({ action: 'policyReads', ...COL }).ok, false);
+  const sum = g.post({ action: 'policyReads', ...ADMIN }).policies.find((p) => p.id === 'glass');
+  assert.equal(sum.version, '2.0');
+  assert.ok(sum.readBy.some((x) => /Col/i.test(x.name)));
+  assert.ok(sum.notRead.length > 0);
+});

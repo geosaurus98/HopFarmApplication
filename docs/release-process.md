@@ -160,3 +160,12 @@ tab (Users & Setup book) and fills it, once, with the 36 hazards from Jason's pa
 review dates are the old ones: edit `LastUpdate` and `NextReview` in the sheet when Jason
 sends the updated dates. A reported hazard is approved onto the register by an Admin or
 Owner from **H&S → Reports (admins)**, which gives it the next number (37 onwards).
+
+## Server changes in 1.16.0
+
+Adds Policies. Paste the new `Setup.gs` and `Api.gs`, publish a new version, then run
+**Hop Farm → Repair / extend workbook structure**. It creates the `Policies` and
+`PolicyReads` tabs (Users & Setup book) and fills `Policies` once with the 14 policies as
+text. To change a policy later, edit its `Body` in the sheet; **change `Version` to make
+everyone read it again**. Set `VisitorVisible` to TRUE for policies visitors may see
+(Hunting and Trapping, and Near-miss/Accident/Incident Reporting to start).
