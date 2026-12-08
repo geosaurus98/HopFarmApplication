@@ -540,8 +540,8 @@ function authorizeLeaf_(user, before, patch, samples) {
 
 function finaliseSample_(rec, before, patch, blocks, user) {
   const bagId = String(rec.SampleNumber === null || rec.SampleNumber === undefined ? '' : rec.SampleNumber).trim().replace(/\s+/g, ' ');
-  if (!bagId) throw new Error('Bag ID is required.');
-  if (bagId.length > 16) throw new Error('Bag ID can be at most 16 characters.');
+  if (!bagId) throw new Error('Sample ID is required.');
+  if (bagId.length > 16) throw new Error('Sample ID can be at most 16 characters.');
   rec.SampleNumber = /^[1-9]\d{0,14}$/.test(bagId) ? Number(bagId) : bagId; // whole numbers stay numbers
   if (!(rec.CollectionDate instanceof Date)) throw new Error('Collection date is required.');
   if (!rec.CollectorEmail) rec.CollectorEmail = user.UserEmail;

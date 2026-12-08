@@ -98,26 +98,26 @@ test('shared tablet: collect offline, analyse leaf by leaf, complete, admin repo
     assert.equal(await page.textContent('#targetLeaves'), '75');
     await page.fill('#SampleComments', 'Dusty, windy afternoon');
     await page.click('#saveSample'); // "Continue"
-    await page.waitForSelector('text=Bag 1042 saved');
+    await page.waitForSelector('text=Sample 1042 saved');
     assert.equal(await page.textContent('#collectLeaves'), '75 leaves');
-    assert.ok(await page.isVisible('text=Seal the bag.'));
-    assert.ok(await page.isVisible('text=Make sure the bag is clearly labelled with'));
+    assert.ok(await page.isVisible('text=Seal the sample.'));
+    assert.ok(await page.isVisible('text=Make sure the sample is clearly labelled with'));
     await shot('02-bag-saved');
 
     await page.click('button:has-text("Record another sample")');
     await page.click('#saveSample'); // empty form -> validation
-    await page.waitForSelector('text=Enter the Bag ID written on the sample bag.');
+    await page.waitForSelector('text=Enter the Sample ID written on the sample.');
     await page.fill('#SampleNumber', '1043');
     await page.selectOption('#BlockVarietyID', 'H1-SOUTHERNCROSS');
     assert.equal(await page.textContent('#targetLeaves'), '50');
     await page.selectOption('#BlockVarietyID', 'K2-RIWAKA');
     assert.equal(await page.textContent('#targetLeaves'), '115');
     await page.click('#saveSample');
-    await page.waitForSelector('text=Bag 1043 saved');
+    await page.waitForSelector('text=Sample 1043 saved');
     await page.click('button:has-text("Record another sample")');
     await page.fill('#SampleNumber', '1042');
     await page.waitForSelector('text=has already been used this season');
-    // The same bag number is not allowed: saving is refused and the next free number is suggested.
+    // The same Sample ID is not allowed: saving is refused and the next free number is suggested.
     await page.selectOption('#BlockVarietyID', 'K2-RIWAKA');
     await page.click('#saveSample');
     await page.waitForSelector('text=is already used this season. The next free number is 1044');
