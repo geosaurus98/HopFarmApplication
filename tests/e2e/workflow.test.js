@@ -470,8 +470,8 @@ test('shared tablet: collect offline, analyse leaf by leaf, complete, admin repo
     await page.goto(`${url}/#/switch`);
     await page.click('#visitorBtn');
     await page.waitForSelector('#inductionFrame');
-    assert.match(await page.getAttribute('#inductionFrame iframe', 'src'), /embed\/0Gqb6gp6BmI/);
-    assert.match(await page.getAttribute('#inductionVideo', 'href'), /youtu\.be\/0Gqb6gp6BmI/);
+    assert.match(await page.getAttribute('#inductionFrame iframe', 'src'), /player\.vimeo\.com\/video\/1053880927\?h=2bb2242483/);
+    assert.match(await page.getAttribute('#inductionVideo', 'href'), /vimeo\.com\/1053880927\/2bb2242483/);
     await shot('01d-visitor-video');
     await page.click('#videoNext');
     await page.waitForSelector('#visitorName');

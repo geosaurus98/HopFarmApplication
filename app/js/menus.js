@@ -12,9 +12,9 @@ import { viewHsForm, viewHsReports, viewHsReport, FORM_OF_PATH, flushHsReports }
 let ctx; // shared helpers from app.js: { main, go, session }
 export function initMenus(context) { ctx = context; }
 
-/** Induction video shown to visitors (YouTube). */
-export const INDUCTION_VIDEO_URL = 'https://youtu.be/0Gqb6gp6BmI?si=d_stXyWZZVcQzYqE';
-const INDUCTION_VIDEO_EMBED = 'https://www.youtube-nocookie.com/embed/0Gqb6gp6BmI';
+/** Induction video shown to visitors (Vimeo). */
+export const INDUCTION_VIDEO_URL = 'https://vimeo.com/1053880927/2bb2242483';
+const INDUCTION_VIDEO_EMBED = 'https://player.vimeo.com/video/1053880927?h=2bb2242483&dnt=1';
 
 /** Reasons a visitor can choose. */
 export const VISIT_REASONS = Object.freeze(['Meeting', 'Delivery or pick-up', 'Contractor or service', 'Inspection or audit', 'Other']);
@@ -122,7 +122,7 @@ function viewVisitorVideo() {
           allow: 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture', allowfullscreen: true,
         })),
       h('p', { class: 'small center' }, 'Video not showing? ',
-        h('a', { id: 'inductionVideo', href: INDUCTION_VIDEO_URL, target: '_blank', rel: 'noopener' }, 'Open it on YouTube')),
+        h('a', { id: 'inductionVideo', href: INDUCTION_VIDEO_URL, target: '_blank', rel: 'noopener' }, 'Open it on Vimeo')),
       h('div', { class: 'row end' },
         h('a', { class: 'btn secondary', href: '#/login' }, 'Cancel'),
         h('a', { class: 'btn primary big', id: 'videoNext', href: '#/visitor/sign-in' }, 'Next'))));
