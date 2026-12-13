@@ -54,7 +54,7 @@ export async function viewPolicyList({ visitor = false } = {}) {
   else if (!visitor && data.unread) note.textContent = `${data.unread} policy${data.unread === 1 ? '' : ' policies'} still to read. Open each one and tap “I have read this”.`;
   list.replaceChildren(...(data.policies.length ? data.policies.map((p) => h('a', { class: 'report-row', href: `${base(visitor)}/policy/${p.id}` },
     h('strong', {}, p.title), ' ', visitor ? null : pill(p.read),
-    h('div', { class: 'muted small' }, `Version ${p.version} · ${fmt(p.versionDate)}`))) : [h('p', { class: 'muted' }, 'No policies yet.')]));
+    h('div', { class: 'muted small' }, `Version ${p.version} · ${fmt(p.versionDate)}`))) : [h('p', { class: 'muted' }, 'No policies yet. Ask an administrator to add them.')]));
 }
 
 export async function viewPolicy(id, { visitor = false } = {}) {

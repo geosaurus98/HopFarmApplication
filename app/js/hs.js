@@ -176,7 +176,7 @@ export async function viewHsForm(path) {
     const queue = (await db.getMeta('hsQueue')) || [];
     await db.setMeta('hsQueue', [...queue, { by: ctx.session().user.UserEmail, report }]);
     const sent = await flushHsReports().catch(() => 0);
-    toast(sent ? 'Report sent. Thank you.' : 'Saved on this device. It will be sent when there is internet.', 'ok');
+    toast(sent ? 'Report sent. Thank you.' : 'Saved on this device. It will be sent when there is internet.', 'saved');
     ctx.go('#/hs');
   }
 
@@ -186,7 +186,7 @@ export async function viewHsForm(path) {
       field('Date and time', when), field('Location', where), ...body,
       anon ? h('label', { class: 'check-row', for: 'hsAnon' }, anon, h('span', {}, 'Send without my name')) : null,
       msg,
-      h('div', { class: 'row end' }, h('a', { class: 'btn secondary', href: '#/hs' }, 'Cancel'),
+      h('div', { class: 'row end sticky-actions' }, h('a', { class: 'btn secondary', href: '#/hs' }, 'Cancel'),
         h('button', { class: 'btn primary big', type: 'submit', id: 'hsSend' }, 'Send report'))));
 }
 
@@ -258,7 +258,7 @@ export async function viewHsReports() {
     list.replaceChildren(h('p', { class: 'error' }, e instanceof OfflineError ? 'You need internet to see the reports.' : e.message));
     return;
   }
-  if (!listCache.length) { list.replaceChildren(h('p', { class: 'muted' }, 'No reports yet.')); return; }
+  if (!listCache.length) { list.replaceChildren(h('p', { class: 'muted' }, 'No reports yet. They appear here as soon as someone sends one.')); return; }
   list.replaceChildren(h('div', { class: 'report-list' }, listCache.map((r) => h('a', { class: 'report-row', href: `#/hs/report/${r.id}` },
     h('strong', {}, r.number), ' ', h('span', { class: 'pill' }, r.status),
     r.details.late ? h('span', { class: 'pill late' }, 'Late report') : null,

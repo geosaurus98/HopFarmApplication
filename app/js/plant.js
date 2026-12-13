@@ -544,7 +544,7 @@ async function viewPlantReports() {
     h('section', { class: 'card' },
       h('h2', {}, 'Growth week by week'),
       h('p', { class: 'muted small' }, 'Each bar is one check of the chosen block. Tap a bar to see its value.'),
-      used.length ? h('div', {}, h('div', { class: 'row wrap' }, trendBlock, trendSeason), chartBox) : h('p', { class: 'muted' }, 'No plant checks yet.')),
+      used.length ? h('div', {}, h('div', { class: 'row wrap' }, trendBlock, trendSeason), chartBox) : h('p', { class: 'muted' }, 'No plant checks yet. Tap New Plant Check to add the first one.')),
     seasons.length ? h('section', { class: 'card' },
       h('h2', {}, 'When each stage was first recorded'),
       h('div', { class: 'row' }, tlSeason), tlBox) : null);

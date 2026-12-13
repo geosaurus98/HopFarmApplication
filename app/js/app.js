@@ -206,7 +206,14 @@ const routes = [
 // Renders run one after another, so a slow screen can never overwrite a newer one.
 let renderChain = Promise.resolve();
 let renderQueued = false;
+const SECTION_OF = [[/^#\/(timesheets)/, 'timesheets'], [/^#\/hs|^#\/visitor/, 'hs'], [/^#\/(plant|plants)/, 'plants'], [/^#\/(mites|samples|sample|leaf|complete|new|edit|reports)/, 'mites']];
+function tintHeader() {
+  const hash = location.hash || '#/';
+  document.body.dataset.section = (SECTION_OF.find(([re]) => re.test(hash)) || [])[1] || '';
+}
+
 function render() {
+  tintHeader();
   if (renderQueued) return renderChain; // one pending render already covers this request
   renderQueued = true;
   const run = () => { renderQueued = false; return renderNow(); };
@@ -925,7 +932,7 @@ async function viewSampleList(tab) {
           h('div', { class: 'small' }, `${counts[i]} / ${s.TargetLeafCount} leaves`),
           photoCounts[i] ? h('div', { class: 'small muted photo-count' }, `📷 ${photoCounts[i]} photo${photoCounts[i] === 1 ? '' : 's'}`) : null))),
       rows.length > limit ? h('button', { class: 'btn secondary', type: 'button', onclick: () => { limit += 100; refresh(); } }, 'Show more') : null,
-      rows.length ? null : h('p', { class: 'muted center' }, 'No samples match.'));
+      rows.length ? null : h('p', { class: 'muted center' }, 'No samples match. Clear the filters or search to see more.'));
   }
 
   const sel = (key, label, options) => h('select', { 'aria-label': label, onchange: (e) => { f[key] = e.target.value; refresh(); } },
@@ -1051,7 +1058,7 @@ async function viewSample(id) {
         },
         h('td', {}, String(l.LeafNumber), pendingIds.has(l.LeafAnalysisID) ? h('span', { class: 'dot-pending', title: 'Not yet uploaded' }) : null),
         COUNT_FIELDS.map((c) => h('td', { class: Number(l[c.key]) > 0 ? 'nonzero' : '' }, String(l[c.key]))),
-        h('td', { class: 'small' }, [l.OtherBeneficialDescription, l.LeafComment].filter(Boolean).join(' · '), l.LeafPhoto ? photoIcon(l.LeafPhoto) : null)))))) : h('p', { class: 'muted' }, 'No leaves recorded yet.')));
+        h('td', { class: 'small' }, [l.OtherBeneficialDescription, l.LeafComment].filter(Boolean).join(' · '), l.LeafPhoto ? photoIcon(l.LeafPhoto) : null)))))) : h('p', { class: 'muted' }, 'No leaves recorded yet. Tap Start analysis to begin.')));
 }
 
 function stat(label, value, sub) {
@@ -1196,7 +1203,7 @@ async function viewLeaf(sampleId, leafId) {
     }
     if (changes.length) await db.saveChanges(changes, photos);
     syncSoon();
-    toast(`Leaf ${draft.LeafNumber} saved.`);
+    toast(`Leaf ${draft.LeafNumber} saved · ${isNew ? freshLeaves.length + 1 : freshLeaves.length}${p?.target ? ` of ${p.target}` : ''}`, 'saved');
     if (mode === 'next') {
       if (location.hash === `#/leaf/${sampleId}/new`) render(); else go(`#/leaf/${sampleId}/new`);
     } else {
@@ -1409,7 +1416,7 @@ async function viewReports() {
       h('h2', {}, 'Week by week'),
       h('p', { class: 'muted small' }, 'Each bar is one sample from the chosen block. Tap a bar to see its value. Each chart has its own scale.'),
       used.length ? h('div', {}, h('div', { class: 'row wrap' }, trendBlock, trendSeason), chartBox)
-        : h('p', { class: 'muted' }, 'No samples yet.')),
+        : h('p', { class: 'muted' }, 'No samples yet. Collect one from the Mite Monitoring menu and it will show here.')),
     seasons.length ? h('section', { class: 'card' }, h('h2', {}, 'Compare blocks'), h('div', { class: 'row' }, cmpSeason), cmpBox) : null);
   if (used.length) drawTrend();
   if (seasons.length) drawCmp();

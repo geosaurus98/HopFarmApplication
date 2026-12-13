@@ -163,7 +163,7 @@ function viewVisitorSignIn() {
       field('Comment (optional)', comment),
       h('label', { class: 'check-row risk-row', for: 'visitorAccept' }, accept, h('span', { id: 'riskStatement' }, RISK_STATEMENT)),
       msg,
-      h('div', { class: 'row end' }, h('a', { class: 'btn secondary', href: '#/visitor' }, 'Back'), btn)));
+      h('div', { class: 'row end sticky-actions' }, h('a', { class: 'btn secondary', href: '#/visitor' }, 'Back'), btn)));
   name.focus();
 }
 

@@ -530,3 +530,16 @@ input.checkbox { flex: 0 0 28px; width: 28px; height: 28px; min-height: 0; paddi
 .hs-form.hs-accident { border-top-color: #c0392b; }
 .hs-form.hs-observation { border-top-color: #2a6fb5; }
 .hs-form.hs-new-hazard { border-top-color: #7a9a2a; }
+
+/* ---------- 1.19.0: section colours, saved banner, sunlight legibility ---------- */
+body[data-section="timesheets"] .app-header { background: #1f5c99; }
+body[data-section="hs"] .app-header { background: #a3262a; }
+body[data-section="plants"] .app-header { background: #3d7f25; }
+body[data-section="mites"] .app-header { background: #1a6b21; }
+.app-header { transition: background-color .2s; }
+.toast.saved { background: #1a6b21; font-size: 1.25rem; font-weight: 800; padding: .9rem 1.6rem; display: flex; align-items: center; gap: .6rem; }
+.toast.saved::before { content: '✓'; display: inline-grid; place-items: center; width: 1.9rem; height: 1.9rem; border-radius: 50%; background: #fff; color: #1a6b21; font-size: 1.2rem; }
+/* Darker greys and firmer outlines so text and fields read in direct sun */
+:root { --muted: #3f4a44; --line: #a9b5a7; }
+input, select, textarea { border-color: #8a9988; }
+.field .hint, .muted.small { color: #3f4a44; }
