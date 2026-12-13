@@ -106,7 +106,7 @@ function renderEnvBanner() {
     text = '⚠ This is the workers\' app connected to the TEST server — records saved here go to the test sheets.';
     cls += ' danger';
   } else if (!IS_LIVE_APP) {
-    text = `TEST VERSION ${APP_VERSION} — for trying out changes${serverEnv === 'TEST' ? ' · test data' : ''}. Workers use the live app.`;
+    text = `TEST VERSION ${APP_VERSION}${serverEnv === 'TEST' ? ' · test data' : ''} · workers use the live app`;
   }
   if (!text) return;
   document.getElementById('header').before(h('div', { id: 'envBanner', class: cls, role: 'status' }, text));
@@ -329,6 +329,7 @@ async function viewLogin() {
   workers.map((w) => h('option', { value: w.UserEmail }, displayName(w))));
   mount(main(),
     h('div', { class: 'card narrow wide login-home' },
+      h('img', { class: 'login-logo', src: 'icons/icon-192.png', alt: '', width: 72, height: 72 }),
       h('h1', { class: 'login-title' }, 'Please log in'),
       msg,
       h('div', { class: 'login-buttons' },
@@ -479,9 +480,9 @@ async function viewHome() {
       mites ? mitesTile : null,
       plants ? tile('#/plant-health', 'Plant Health', '', null, 'section-tile plants', 'goPlants') : null),
     h('div', { class: 'tiles two' },
-      tile('#/help', 'Help and Reference', 'Identification photos and how-to'),
       can(role(), 'admin') ? await attentionTile() : null,
-      can(role(), 'owner') ? tile('#/users', 'Manage Users', 'People, codes and tablets') : null));
+      can(role(), 'owner') ? tile('#/users', 'Manage Users', 'People, codes and tablets') : null,
+      tile('#/help', 'Help and Reference', 'Identification photos and how-to', null, 'wide')));
   if (can(role(), 'admin')) refreshAttentionInBackground();
 }
 
@@ -739,7 +740,7 @@ async function viewSampleForm(id) {
 
   const bag = h('input', { id: 'SampleNumber', type: 'text', maxlength: String(L.BAG_ID_MAX), autocapitalize: 'characters', autocomplete: 'off', value: existing?.SampleNumber ?? '', class: 'big-input', autofocus: !existing });
   const blockSel = h('select', { id: 'BlockVarietyID', class: 'big-input', disabled: blockLocked },
-    h('option', { value: '' }, '— choose block and variety —'),
+    h('option', { value: '' }, 'Choose block…'),
     blocks.map((b) => h('option', { value: b.BlockVarietyID, selected: b.BlockVarietyID === existing?.BlockVarietyID },
       `${L.blockLabel(b)}${L.toBoolean(b.Active) ? '' : ' (inactive)'}`)));
   const date = h('input', { id: 'CollectionDate', type: 'date', value: existing?.CollectionDate || L.todayLocal(), max: L.todayLocal() });
@@ -978,7 +979,7 @@ async function viewSample(id) {
     }, '▶ Start analysis'),
     can(r, 'resumeAnalysis', s, me()) && h('a', { class: 'btn primary big', href: `#/leaf/${id}/new` }, `▶ Resume at leaf ${next}`),
     can(r, 'completeAnalysis', s, me()) && p.analysed > 0 && h('a', { class: `btn ${p.reached ? 'success' : 'secondary'} big`, href: `#/complete/${id}` }, '✓ Complete analysis'),
-    can(r, 'editSample', s, me()) && h('a', { class: 'btn secondary', href: `#/edit/${id}` }, 'Edit sample'),
+    can(r, 'editSample', s, me()) && h('a', { class: 'btn secondary big', href: `#/edit/${id}` }, 'Edit sample'),
     can(r, 'cancelSample', s, me()) && h('button', {
       class: 'btn danger-outline', type: 'button', onclick: async () => {
         if (await confirmDialog('Cancel this sample?', 'It will be removed from the analysis queue but kept for records. An administrator can restore it.', { ok: 'Cancel sample', cancel: 'Keep', danger: true })) {

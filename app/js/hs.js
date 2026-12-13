@@ -181,7 +181,7 @@ export async function viewHsForm(path) {
   }
 
   mount(ctx.main(),
-    h('form', { class: 'card narrow', id: 'hsForm', onsubmit: submit, novalidate: true },
+    h('form', { class: `card narrow hs-form hs-${path}`, id: 'hsForm', onsubmit: submit, novalidate: true },
       h('h1', {}, form.title), h('p', { class: 'muted' }, form.help),
       field('Date and time', when), field('Location', where), ...body,
       anon ? h('label', { class: 'check-row', for: 'hsAnon' }, anon, h('span', {}, 'Send without my name')) : null,

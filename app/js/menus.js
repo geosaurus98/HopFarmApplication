@@ -33,7 +33,9 @@ export const HS_ITEMS = Object.freeze([
   ['videos', 'Videos'],
 ]);
 
-const bigTile = (href, label, cls, extra = {}) => h('a', { class: `tile big-tile ${cls}`, href, ...extra },
+const HS_ICONS = { 'near-miss': '⚠️', accident: '🚑', observation: '👁️', 'new-hazard': '🚧', 'hazard-register': '📋', policies: '📘', sops: '📄', videos: '🎬' };
+const bigTile = (href, label, cls, extra = {}, icon = '') => h('a', { class: `tile big-tile ${cls}`, href, ...extra },
+  icon ? h('span', { class: 'tile-icon', 'aria-hidden': 'true' }, icon) : null,
   h('span', { class: 'tile-title' }, label));
 
 export const menuRoutes = [
@@ -75,8 +77,8 @@ function viewHs() {
   flushHsReports().catch(() => {});
   mount(ctx.main(),
     h('h1', {}, 'Health & Safety Reporting'),
-    h('div', { class: 'tiles two big-tiles', id: 'hsMenu' }, HS_ITEMS.map(([path, label]) => {
-      const tile = bigTile(`#/hs/${path}`, label, 'hs');
+    h('div', { class: 'tiles two big-tiles hs-menu', id: 'hsMenu' }, HS_ITEMS.map(([path, label]) => {
+      const tile = bigTile(`#/hs/${path}`, label, 'hs', {}, HS_ICONS[path]);
       if (path === 'policies') {
         const badge = h('span', { class: 'tile-badge', id: 'policiesBadge', hidden: true });
         const show = (n) => { badge.textContent = `${n} to read`; badge.hidden = !n; };

@@ -151,7 +151,7 @@ async function viewPlantForm(id) {
   const date = h('input', { id: 'InspectionDate', type: 'date', value: c.InspectionDate, max: L.todayLocal() });
   const time = h('input', { id: 'InspectionTime', type: 'time', value: c.InspectionTime || '' });
   const blockSel = h('select', { id: 'BlockVarietyID', class: 'big-input' },
-    h('option', { value: '' }, '— choose block and variety —'),
+    h('option', { value: '' }, 'Choose block…'),
     blocks.map((b) => h('option', { value: b.BlockVarietyID, selected: b.BlockVarietyID === c.BlockVarietyID }, L.blockLabel(b))));
   const row = numberInput('Row', c.Row, { whole: true });
   const bay = numberInput('Bay', c.Bay, { whole: true });
