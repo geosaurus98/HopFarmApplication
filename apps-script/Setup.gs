@@ -1469,9 +1469,17 @@ function createExcelLink() {
   } else {
     key = newExcelKey_();
   }
-  const base = ScriptApp.getService().getUrl();
+  // The address the app itself uses. Google can report a different (older) deployment here, so ask and remember it.
+  const props = PropertiesService.getScriptProperties();
+  const asked = ui.prompt('Web app address',
+    'Paste the web app address the app uses (the one ending in /exec: the same address that is in the app\'s server setting).',
+    ui.ButtonSet.OK_CANCEL);
+  if (asked.getSelectedButton() !== ui.Button.OK) return;
+  const base = asked.getResponseText().trim().split('?')[0];
+  if (!/^https:\/\/script\.google\.com\/.+\/exec$/.test(base)) { ui.alert('Not changed', 'That does not look like a web app address ending in /exec.', ui.ButtonSet.OK); return; }
+  props.setProperty('EXCEL_BASE_URL', base);
   ui.alert('Excel links for Time Sheets',
     'In Excel: Data > From Web, paste one address, and repeat for each table. Keep these addresses private: anyone with one can read the timesheets.\n\n' +
     excelLinks_(base, key).map(l => l.table + ':\n' + l.url).join('\n\n') +
-    '\n\n(If the address does not end in /exec, publish a new version of the web app first.)', ui.ButtonSet.OK);
+    '\n\n(If Excel says 404 Not Found, the address above is not the one the app uses.)', ui.ButtonSet.OK);
 }
