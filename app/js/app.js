@@ -8,6 +8,7 @@ import { initPlant, plantRoutes } from './plant.js';
 import { initRegister } from './register.js';
 import { initPolicies } from './policies.js';
 import { initHs, flushHsReports } from './hs.js';
+import { initTimesheets, flushTimesheets } from './timesheets.js';
 import { initMenus, menuRoutes, visitorRoutes, flushVisitors } from './menus.js';
 import { MITE_HELP, PLANT_HELP, sheetHelp, helpSection } from './help.js';
 
@@ -40,6 +41,7 @@ async function boot() {
   });
   initMenus({ main, go, session: () => session });
   initHs({ main, go, session: () => session });
+  initTimesheets({ main, go, session: () => session });
   initRegister({ main, go, session: () => session });
   initPolicies({ main, go, session: () => session });
   // Ask the browser not to evict our data under storage pressure.
@@ -233,7 +235,7 @@ const SKIP_ON_BACK = [/^#\/new$/, /^#\/edit\//, /^#\/leaf\//, /^#\/complete\//, 
 const PARENTS = [
   [/^#\/samples\//, '#/mites'], [/^#\/sample\//, '#/mites'], [/^#\/reports$/, '#/mites'], [/^#\/mites$/, '#/'],
   [/^#\/help\/.+/, '#/help'], [/^#\/help$/, '#/'],
-  [/^#\/hs\/report\//, '#/hs/reports'], [/^#\/hs\/policy\//, '#/hs/policies'], [/^#\/hs\/policies-reads$/, '#/hs/policies'], [/^#\/hs\//, '#/hs'], [/^#\/hs$/, '#/'], [/^#\/timesheets$/, '#/'],
+  [/^#\/hs\/report\//, '#/hs/reports'], [/^#\/hs\/policy\//, '#/hs/policies'], [/^#\/hs\/policies-reads$/, '#/hs/policies'], [/^#\/hs\//, '#/hs'], [/^#\/hs$/, '#/'], [/^#\/timesheets$/, '#/'], [/^#\/timesheets\/day\//, '#/timesheets/fortnight'], [/^#\/timesheets\//, '#/timesheets'],
   [/^#\/visitor\/hazards$/, '#/visitor/menu'], [/^#\/visitor\/policies$/, '#/visitor/menu'], [/^#\/visitor\/policy\//, '#/visitor/policies'],
   [/^#\/plant-reports$/, '#/plant-health'], [/^#\/plants$/, '#/plant-health'], [/^#\/plant\//, '#/plant-health'], [/^#\/plant-health$/, '#/'],
 ];
@@ -472,6 +474,7 @@ function homeSection() {
 
 async function viewHome() {
   flushHsReports().catch(() => {});
+  flushTimesheets().catch(() => {});
   const only = homeSection();
   if (only) return go(only.hash);
   const mites = L.hasSection(session.user, 'Mites');

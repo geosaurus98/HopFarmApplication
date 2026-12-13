@@ -1,6 +1,6 @@
 # Plan: Time Sheets
 
-Status: **plan only, nothing built.** Built from Jason's *Apps.xlsx* (Timesheet
+Status: **daily timesheet built in 1.20.0** (fortnight view, day entry with split and past-midnight shifts, leave, tasks, comments, warnings, edit flags, late-entry reasons, offline saving, admins can view anyone). Not yet built: the Power Query CSV address, the email of saved days, a Needs Attention line for late entries, and Leave Application. Original plan: Built from Jason's *Apps.xlsx* (Timesheet
 sheet) and his answers of Dec 2026.
 
 ## 1. Decisions so far

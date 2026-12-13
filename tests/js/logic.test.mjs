@@ -330,3 +330,22 @@ test('levels: Trainee < User < Admin < Owner; Trainees get Health & Safety only'
   assert.equal(L.can('Trainee', 'createSample'), true);
   assert.equal(L.can('Trainee', 'reports'), false);
 });
+
+test('time sheet hours, warnings and pay periods', () => {
+  assert.equal(L.shiftHours('07:00', '16:00', 30), 8.5);
+  assert.equal(L.shiftHours('19:00', '04:00', 0), 9); // past midnight
+  assert.equal(L.shiftHours('07:00', '18:00', 60), 10);
+  const split = L.checkDay({ shifts: [{ start: '06:00', finish: '11:00', breakMinutes: 0 }, { start: '17:00', finish: '22:00', breakMinutes: 0 }], tasks: [{ task: 'Cleaning', hours: 10 }] });
+  assert.equal(split.worked, 10);
+  assert.deepEqual(split.warnings, []);
+  assert.deepEqual(L.checkDay({ shifts: [{ start: '07:00', finish: '15:00', breakMinutes: 0 }], tasks: [{ task: 'Cleaning', hours: 6.1 }] }).warnings,
+    ['Break time?', 'Allocation short 2 hrs']);
+  assert.deepEqual(L.checkDay({ shifts: [{ start: '07:00', finish: '12:00', breakMinutes: 0 }], tasks: [{ task: 'Cleaning', hours: 6 }] }).warnings, ['Over allocated 1 hrs']);
+  const f = L.fortnightOf('2026-12-13', '2026-12-07', '08:00');
+  assert.deepEqual(f, { start: '2026-12-07', end: '2026-12-20', deadline: '2026-12-21 08:00' });
+  assert.equal(L.fortnightOf('2026-12-07', '2026-12-07').start, '2026-12-07');
+  assert.equal(L.fortnightOf('2026-12-20', '2026-12-07').end, '2026-12-20');
+  assert.equal(L.fortnightOf('2026-12-21', '2026-12-07').start, '2026-12-21');
+  assert.equal(L.isPeriodClosed('2026-12-20', '2026-12-21 07:59', '2026-12-07', '08:00'), false);
+  assert.equal(L.isPeriodClosed('2026-12-20', '2026-12-21 08:01', '2026-12-07', '08:00'), true);
+});

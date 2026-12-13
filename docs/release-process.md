@@ -169,3 +169,21 @@ Adds Policies. Paste the new `Setup.gs` and `Api.gs`, publish a new version, the
 text. To change a policy later, edit its `Body` in the sheet; **change `Version` to make
 everyone read it again**. Set `VisitorVisible` to TRUE for policies visitors may see
 (Hunting and Trapping, and Near-miss/Accident/Incident Reporting to start).
+
+## Server changes in 1.20.0
+
+Adds Time Sheets (daily entry). Paste the new `Setup.gs` and `Api.gs`, publish a new
+version, then run **Hop Farm → Repair / extend workbook structure**. It creates the
+`Timesheets`, `TimesheetShifts` and `TimesheetTasks` tabs (Users & Setup book) and adds
+these rows to the `Settings` tab:
+
+- `FortnightStartDate`: the first Monday of a pay fortnight (`YYYY-MM-DD`). **Set this**
+  after testing; until then the app counts fortnights from Monday 5 Jan 2026.
+- `TimesheetEditCutoff`: `Monday 08:00`. After this time on the Monday following a
+  fortnight, a change needs a reason and is marked "Late entry" or "Change requested".
+- `TimesheetTasks`, `TimesheetPlaces`, `TimesheetLeaveTypes`: the lists on the day screen,
+  separated by `|`. The hop blocks are added automatically from `BlockVarieties`.
+
+Excel reads the three tabs as flat tables (one row per person per day, per shift, per task
+line). Edits made after the day was first saved are flagged in `Timesheets` (`Edited`,
+`EditCount`, `LastEditedAt`) and written to `AuditLog`.

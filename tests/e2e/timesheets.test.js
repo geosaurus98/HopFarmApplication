@@ -1,0 +1,87 @@
+// End-to-end: Time Sheets in a real browser against the real Apps Script code.
+process.env.TZ = 'Pacific/Auckland';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const { chromium } = require('playwright');
+const { startServer } = require('../support/dev-server');
+
+const SHOTS = process.env.SHOTS_DIR;
+
+test('time sheets: enter a split day, see warnings, save offline, sync, see the fortnight total', { timeout: 120000 }, async () => {
+  const { server, g, url } = await startServer();
+  const browser = await chromium.launch();
+  const context = await browser.newContext({ viewport: { width: 1024, height: 800 } });
+  const page = await context.newPage();
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource|ERR_INTERNET_DISCONNECTED/.test(m.text())) errors.push(m.text()); });
+  const shot = async (name) => { if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: true }); await page.screenshot({ path: `${SHOTS}/${name}.png` }); } };
+  try {
+    await page.goto(`${url}/#/login/code`);
+    await page.waitForSelector('#login');
+    await page.fill('#login', 'ana'); await page.fill('#code', '111111');
+    if (await page.isEnabled('#apiUrl')) { if (!(await page.isVisible('#apiUrl'))) await page.click('summary:has-text("Server address")'); await page.fill('#apiUrl', '/api'); }
+    await page.click('button:has-text("Sign in")');
+    await page.waitForSelector('.tiles');
+    await page.goto(`${url}/#/switch`);
+    await page.waitForSelector('#whoSelect');
+    await page.selectOption('#whoSelect', { label: 'Cole Collector' });
+    await page.waitForSelector('.tiles');
+
+    await page.click('#goTimesheets');
+    await page.waitForSelector('#tsDaily');
+    await shot('ts-01-menu');
+    await page.click('#tsDaily');
+    await page.waitForSelector('#tsTable');
+    await page.click('#tsToday');
+    await page.waitForSelector('#tsSave');
+    // A split shift, the second one past midnight, with no tasks yet: allocation is short.
+    await page.selectOption('#tsStart0', '06:00'); await page.selectOption('#tsFinish0', '11:00');
+    await page.click('#tsAddShift');
+    await page.selectOption('#tsStart1', '19:00'); await page.selectOption('#tsFinish1', '04:00'); await page.selectOption('#tsBreak1', '30');
+    assert.equal(await page.textContent('#tsWorked'), '13.5');
+    assert.match(await page.textContent('#tsSummary'), /Allocation short 13.5 hrs/);
+    await page.click('#tsAddTask');
+    await page.selectOption('#tsTask0', 'Weed Spraying'); await page.selectOption('#tsBlock0', 'All'); await page.selectOption('#tsHours0', '13.5');
+    assert.equal(/Allocation|Over allocated/.test(await page.textContent('#tsSummary')), false);
+    await shot('ts-02-day');
+    await page.click('#tsSave');
+    await page.waitForSelector('#tsTable');
+    await page.waitForSelector('tr.filled');
+    assert.equal(await page.textContent('#tsTotal'), '13.5');
+    assert.equal(g.table('Timesheets', g.setup).length, 1);
+    assert.equal(g.table('TimesheetShifts', g.setup).length, 2);
+
+    // Yesterday, with no internet: kept on the tablet, then sent.
+    await context.setOffline(true);
+    const yesterday = await page.evaluate(() => { const d = new Date(Date.now() - 86400000); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; });
+    await page.goto(`${url}/#/timesheets/day/${yesterday}`);
+    await page.waitForSelector('#tsSave');
+    await page.selectOption('#tsStart0', '07:00'); await page.selectOption('#tsFinish0', '12:00');
+    await page.click('#tsSave');
+    await page.waitForSelector('#tsTable');
+    await page.waitForSelector('text=Waiting to send');
+    assert.equal(g.table('Timesheets', g.setup).length, 1);
+    await context.setOffline(false);
+    await page.reload();
+    await page.waitForSelector('#tsTable');
+    await page.waitForFunction(() => !document.body.textContent.includes('Waiting to send'), null, { timeout: 15000 });
+    assert.equal(g.table('Timesheets', g.setup).length, 2);
+    await shot('ts-03-fortnight');
+
+    // Phone width: no sideways scrolling.
+    await page.setViewportSize({ width: 390, height: 800 });
+    for (const hash of ['#/timesheets', '#/timesheets/fortnight', `#/timesheets/day/${yesterday}`]) {
+      await page.goto(`${url}/${hash}`);
+      await page.waitForTimeout(300);
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true, `${hash} scrolls sideways`);
+    }
+    await shot('ts-04-phone');
+    assert.deepEqual(errors, []);
+  } catch (e) { console.log('PAGE:', page.url(), errors, (await page.textContent('main').catch(() => ''))?.slice(0, 300)); throw e;
+  } finally {
+    await browser.close();
+    server.close();
+  }
+});

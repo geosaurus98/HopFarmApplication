@@ -63,6 +63,9 @@ function doPost(e) {
       case 'hsReviewHazard': return json_(Object.assign({ ok: true }, hsReviewHazard_(user, body)));
       case 'policyRead': return json_(Object.assign({ ok: true }, policyRead_(user, body)));
       case 'policyReads': return json_({ ok: true, policies: policyReadsSummary_(user) });
+      case 'timesheetConfig': return json_(Object.assign({ ok: true }, tsConfig_(user)));
+      case 'timesheetSave': return json_(Object.assign({ ok: true }, tsSave_(user, body.day || {})));
+      case 'timesheetList': return json_(Object.assign({ ok: true }, tsList_(user, body)));
       case 'hsList': return json_({ ok: true, reports: hsList_(user, body) });
       case 'listUsers': return json_({ ok: true, users: requireOwner_(user) && readTable_('Users').map(adminUser_) });
       case 'saveUser': return json_(Object.assign({ ok: true }, saveUser_(user, body.user || {}, !!body.isNew)));
@@ -1205,3 +1208,213 @@ function finalisePlant_(rec, before, patch, blocks, user, table) {
     rec.RecordNumber = (nums.length ? Math.max.apply(null, nums) : 0) + 1;
   }
 }
+
+
+// ---------------------------------------------------------------------------
+// Time Sheets
+// One row per person per day (Timesheets), one per shift (TimesheetShifts) and one per task line
+// (TimesheetTasks). A shift belongs to the day it starts: a finish earlier than the start means
+// the next morning (7pm to 4am = 9 hours). Warnings never stop a day being saved.
+// ---------------------------------------------------------------------------
+const TS_DEFAULT_FORTNIGHT_START = '2026-01-05'; // a Monday; used until FortnightStartDate is set in Settings
+
+function tsLines_(key) { return String(setting_(key) || '').split('|').map(x => x.trim()).filter(Boolean); }
+
+function tsConfig_(user) {
+  const blocks = [];
+  readTable_('BlockVarieties').filter(b => toBool_(b.Active) && String(b.Block || '').trim()).forEach(b => {
+    const n = String(b.Block).trim();
+    if (blocks.indexOf(n) === -1) blocks.push(n);
+  });
+  return { tasks: tsLines_('TimesheetTasks'), places: blocks.concat(tsLines_('TimesheetPlaces')), leaveTypes: tsLines_('TimesheetLeaveTypes'),
+    fortnightStart: tsFortnightStart_(), cutoff: tsCutoff_() };
+}
+
+function tsFortnightStart_() {
+  const v = setting_('FortnightStartDate');
+  return /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : TS_DEFAULT_FORTNIGHT_START;
+}
+function tsCutoff_() {
+  const m = /(\d{1,2}):(\d{2})/.exec(setting_('TimesheetEditCutoff') || '');
+  return m ? ('0' + m[1]).slice(-2) + ':' + m[2] : '08:00';
+}
+function tsDayNumber_(iso) { return Math.floor(Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10)) / 86400000); }
+function tsAddDays_(iso, n) { return new Date((tsDayNumber_(iso) + n) * 86400000).toISOString().slice(0, 10); }
+/** The 14-day pay period (Monday to Sunday twice) holding a date. */
+function tsFortnight_(iso) {
+  const start = tsFortnightStart_();
+  const n = Math.floor((tsDayNumber_(iso) - tsDayNumber_(start)) / 14);
+  const first = tsAddDays_(start, n * 14);
+  return { start: first, end: tsAddDays_(first, 13), deadline: tsAddDays_(first, 14) + ' ' + tsCutoff_() };
+}
+function tsNowLocal_() { return Utilities.formatDate(new Date(), tz_(), 'yyyy-MM-dd HH:mm'); }
+
+function tsMinutes_(t, what) {
+  const m = /^(\d{1,2}):(\d{2})$/.exec(String(t || '').trim());
+  if (!m || +m[1] > 23 || +m[2] > 59) throw new Error(what + ' is not a valid time.');
+  return +m[1] * 60 + +m[2];
+}
+function tsHhmm_(v) {
+  if (v instanceof Date) return Utilities.formatDate(v, tz_(), 'HH:mm');
+  const m = /^(\d{1,2}):(\d{2})/.exec(String(v || ''));
+  return m ? ('0' + m[1]).slice(-2) + ':' + m[2] : '';
+}
+function tsRound2_(n) { return Math.round(n * 100) / 100; }
+function tsShiftHours_(start, finish, breakMin) {
+  let mins = tsMinutes_(finish, 'Finish time') - tsMinutes_(start, 'Start time');
+  if (mins <= 0) mins += 1440;
+  return tsRound2_(Math.max(0, mins - breakMin) / 60);
+}
+function tsQuarter_(h) { return (Math.round(h * 4) / 4).toFixed(2).replace(/\.?0+$/, ''); }
+
+/** Cleans a day sent by the app and works out hours and warnings. Throws a plain message for bad input. */
+function tsCheckDay_(raw, leaveTypes) {
+  const date = String(raw.date || '');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || isNaN(new Date(date + 'T00:00:00Z').getTime())) throw new Error('Choose a valid date.');
+  const leaveType = String(raw.leaveType || '').trim();
+  if (leaveType && leaveTypes.indexOf(leaveType) === -1) throw new Error('Choose a leave type from the list.');
+  let leaveDays = leaveType ? Number(raw.leaveDays || 1) : 0;
+  if (leaveType && [0.5, 1].indexOf(leaveDays) === -1) throw new Error('Leave is a half day or a whole day.');
+  const shifts = (Array.isArray(raw.shifts) ? raw.shifts : []).slice(0, 6).map((s, i) => {
+    const breakMin = Math.round(Number(s.breakMinutes || 0));
+    if (!(breakMin >= 0 && breakMin <= 600)) throw new Error('Shift ' + (i + 1) + ': the break is not valid.');
+    return { start: tsHhmm_(s.start), finish: tsHhmm_(s.finish), breakMinutes: breakMin };
+  }).filter(s => s.start || s.finish);
+  shifts.forEach((s, i) => {
+    if (!s.start || !s.finish) throw new Error('Shift ' + (i + 1) + ': enter both a start and a finish time.');
+    s.hours = tsShiftHours_(s.start, s.finish, s.breakMinutes);
+  });
+  const tasks = (Array.isArray(raw.tasks) ? raw.tasks : []).slice(0, 30).map((t, i) => {
+    const hours = tsRound2_(Number(t.hours || 0));
+    if (!(hours >= 0 && hours <= 24)) throw new Error('Task ' + (i + 1) + ': the time is not valid.');
+    return { task: String(t.task || '').trim().slice(0, 100), block: String(t.block || '').trim().slice(0, 100), hours: hours };
+  }).filter(t => t.task || t.block || t.hours);
+  tasks.forEach((t, i) => { if (!t.task) throw new Error('Task ' + (i + 1) + ': choose the task.'); });
+  if (!shifts.length && !leaveType && !tasks.length) throw new Error('Enter times, a leave type, or both.');
+  const worked = tsRound2_(shifts.reduce((a, s) => a + s.hours, 0));
+  const allocated = tsRound2_(tasks.reduce((a, t) => a + t.hours, 0));
+  const warnings = [];
+  shifts.forEach((s, i) => {
+    const gross = s.hours + s.breakMinutes / 60;
+    if (gross > 6 && !s.breakMinutes) warnings.push('Break time?' + (shifts.length > 1 ? ' (shift ' + (i + 1) + ')' : ''));
+  });
+  if (worked > 0) {
+    if (allocated < worked - 0.001) warnings.push('Allocation short ' + tsQuarter_(worked - allocated) + ' hrs');
+    else if (allocated > worked + 0.001) warnings.push('Over allocated ' + tsQuarter_(allocated - worked) + ' hrs');
+  }
+  return { date: date, leaveType: leaveType, leaveDays: leaveDays, shifts: shifts, tasks: tasks, comment: String(raw.comment || '').trim().slice(0, 500),
+    worked: worked, allocated: allocated, warnings: warnings };
+}
+
+function tsSignature_(d) {
+  return JSON.stringify([d.leaveType, d.leaveDays, d.comment, d.shifts.map(s => [s.start, s.finish, s.breakMinutes]), d.tasks.map(t => [t.task, t.block, t.hours])]);
+}
+
+/** Rewrites a tab keeping the rows that fail `drop`, then adds `add` (used to replace a day's shift and task rows). */
+function tsReplaceRows_(name, drop, add) {
+  const book = ssFor_(name);
+  const sh = book.getSheetByName(name);
+  const headers = headersOf_(sh);
+  const last = sh.getLastRow();
+  const keep = [];
+  if (last > 1) {
+    sh.getRange(2, 1, last - 1, headers.length).getValues().forEach(r => {
+      if (!r.some(v => v !== '' && v !== null)) return;
+      const o = headers.reduce((a, h, i) => { a[h] = r[i]; return a; }, {});
+      if (!drop(o)) keep.push(r);
+    });
+    sh.getRange(2, 1, last - 1, headers.length).clearContent();
+  }
+  const rows = keep.concat(add.map(o => headers.map(h => (h in o ? o[h] : ''))));
+  if (rows.length) sh.getRange(2, 1, rows.length, headers.length).setValues(rows);
+}
+
+function tsSave_(user, raw) {
+  const cfg = tsConfig_(user);
+  const day = tsCheckDay_(raw, cfg.leaveTypes);
+  const fn = tsFortnight_(day.date);
+  const late = tsNowLocal_() > fn.deadline;
+  const lateReason = String(raw.lateReason || '').trim().slice(0, 500);
+  if (late && !lateReason) { const e = new Error('This pay period is closed. Say why it is being added or changed, then save again.'); throw e; }
+  ['Timesheets', 'TimesheetShifts', 'TimesheetTasks'].forEach(t => ensureSheet_(ssFor_(t), t, SCHEMA[t]));
+  const email = String(user.UserEmail).toLowerCase();
+  const id = email + '|' + day.date;
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    const now = new Date();
+    const today = Utilities.formatDate(now, tz_(), 'yyyy-MM-dd');
+    const book = ssFor_('Timesheets');
+    const before = readTable_('Timesheets').filter(r => String(r.TimesheetID) === id)[0];
+    let oldSig = '';
+    if (before) {
+      const oldShifts = readTable_('TimesheetShifts').filter(r => String(r.TimesheetID) === id).sort((a, b) => a.ShiftNumber - b.ShiftNumber)
+        .map(r => ({ start: tsHhmm_(r.StartTime), finish: tsHhmm_(r.FinishTime), breakMinutes: Number(r.BreakMinutes || 0) }));
+      const oldTasks = readTable_('TimesheetTasks').filter(r => String(r.TimesheetID) === id).sort((a, b) => a.LineNumber - b.LineNumber)
+        .map(r => ({ task: r.Task, block: r.Block, hours: Number(r.Hours || 0) }));
+      oldSig = tsSignature_({ leaveType: String(before.LeaveType || ''), leaveDays: Number(before.LeaveDays || 0), comment: String(before.Comment || ''), shifts: oldShifts, tasks: oldTasks });
+    }
+    const changed = !before || oldSig !== tsSignature_(day);
+    const createdDay = before ? Utilities.formatDate(new Date(before.CreatedAt), tz_(), 'yyyy-MM-dd') : today;
+    const flagged = !!before && changed && (createdDay !== today || late);
+    const row = {
+      TimesheetID: id, UserEmail: user.UserEmail, UserName: displayName_(user), WorkDate: day.date, LeaveType: day.leaveType, LeaveDays: day.leaveDays || '',
+      WorkedHours: day.worked, AllocatedHours: day.allocated, Warnings: day.warnings.join('; '), Comment: day.comment,
+      Edited: before ? (toBool_(before.Edited) || flagged) : false,
+      EditCount: before ? Number(before.EditCount || 0) + (flagged ? 1 : 0) : 0,
+      LastEditedAt: flagged ? now : (before ? before.LastEditedAt : ''),
+      EntryStatus: late ? (before ? 'Change requested' : 'Late entry') : (before ? before.EntryStatus : ''),
+      LateReason: late ? lateReason : (before ? before.LateReason : ''),
+      CreatedAt: before ? before.CreatedAt : now, UpdatedAt: now
+    };
+    if (before && !changed && !late) return tsDayOut_(row, day);
+    tsReplaceRows_('Timesheets', r => String(r.TimesheetID) === id, [row]);
+    tsReplaceRows_('TimesheetShifts', r => String(r.TimesheetID) === id, day.shifts.map((s, i) => ({
+      ShiftID: id + '|' + (i + 1), TimesheetID: id, UserEmail: user.UserEmail, WorkDate: day.date, ShiftNumber: i + 1,
+      StartTime: s.start, FinishTime: s.finish, BreakMinutes: s.breakMinutes, Hours: s.hours })));
+    tsReplaceRows_('TimesheetTasks', r => String(r.TimesheetID) === id, day.tasks.map((t, i) => ({
+      TaskLineID: id + '|' + (i + 1), TimesheetID: id, UserEmail: user.UserEmail, WorkDate: day.date, LineNumber: i + 1,
+      Task: t.task, Block: t.block, Hours: t.hours })));
+    if (before && changed) {
+      appendRows_('AuditLog', [{ AuditID: Utilities.getUuid(), TableName: 'Timesheets', RowID: id, ChangedBy: user.UserEmail, ChangedAt: now,
+        Summary: 'Before: ' + oldSig + ' | After: ' + tsSignature_(day) + (late ? ' | Late: ' + lateReason : '') }], ssFor_('Timesheets'));
+    }
+    return tsDayOut_(row, day);
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function tsDayOut_(row, day) {
+  return { day: { date: day.date, leaveType: day.leaveType, leaveDays: day.leaveDays, comment: day.comment, shifts: day.shifts, tasks: day.tasks,
+    worked: day.worked, allocated: day.allocated, warnings: day.warnings, edited: toBool_(row.Edited), editCount: Number(row.EditCount || 0),
+    entryStatus: String(row.EntryStatus || ''), lateReason: String(row.LateReason || '') } };
+}
+
+/** Days for a range of dates. People see only their own; admins can ask for anyone (or everyone with person = "*"). */
+function tsList_(user, body) {
+  const from = String(body.from || ''), to = String(body.to || '');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(from) || !/^\d{4}-\d{2}-\d{2}$/.test(to)) throw new Error('Choose a date range.');
+  let who = String(user.UserEmail).toLowerCase();
+  const asked = String(body.person || '').toLowerCase();
+  if (asked && asked !== who) { requireAdmin_(user); who = asked; }
+  const all = who === '*';
+  const dateOf = v => (v instanceof Date ? Utilities.formatDate(v, tz_(), 'yyyy-MM-dd') : String(v || '').slice(0, 10));
+  const mine = r => (all || String(r.UserEmail).toLowerCase() === who) && dateOf(r.WorkDate) >= from && dateOf(r.WorkDate) <= to;
+  const shifts = readTable_('TimesheetShifts').filter(mine), tasks = readTable_('TimesheetTasks').filter(mine);
+  const days = readTable_('Timesheets').filter(mine).map(r => {
+    const id = String(r.TimesheetID);
+    return { date: dateOf(r.WorkDate), person: r.UserEmail, name: r.UserName, leaveType: String(r.LeaveType || ''), leaveDays: Number(r.LeaveDays || 0),
+      comment: String(r.Comment || ''), worked: Number(r.WorkedHours || 0), allocated: Number(r.AllocatedHours || 0),
+      warnings: String(r.Warnings || '').split('; ').filter(Boolean), edited: toBool_(r.Edited), editCount: Number(r.EditCount || 0),
+      entryStatus: String(r.EntryStatus || ''), lateReason: String(r.LateReason || ''),
+      shifts: shifts.filter(s => String(s.TimesheetID) === id).sort((a, b) => a.ShiftNumber - b.ShiftNumber)
+        .map(s => ({ start: tsHhmm_(s.StartTime), finish: tsHhmm_(s.FinishTime), breakMinutes: Number(s.BreakMinutes || 0), hours: Number(s.Hours || 0) })),
+      tasks: tasks.filter(t => String(t.TimesheetID) === id).sort((a, b) => a.LineNumber - b.LineNumber)
+        .map(t => ({ task: t.Task, block: t.Block, hours: Number(t.Hours || 0) })) };
+  });
+  const people = requireAdminQuiet_(user) ? readTable_('Users').filter(u => String(u.UserEmail || '').trim() && toBool_(u.Active))
+    .map(u => ({ email: String(u.UserEmail).toLowerCase(), name: displayName_(u) })) : [];
+  return { days: days, people: people };
+}
+function requireAdminQuiet_(user) { try { requireAdmin_(user); return true; } catch (e) { return false; } }

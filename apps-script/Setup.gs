@@ -30,6 +30,11 @@ const SCHEMA = {
   Hazards: ['HazardID', 'Hazard', 'PotentialOutcome', 'Likelihood', 'Consequence', 'RiskRating', 'RiskColour', 'ControlMeasures',
     'LikelihoodWithControls', 'ConsequenceWithControls', 'RiskRatingWithControls', 'RiskColourWithControls', 'LastUpdate', 'NextReview', 'SourceReportID', 'Status'],
   // Health & Safety reports (near-miss, observation, hazard, accident). Details is the form's answers as JSON.
+  // Time Sheets: one row per person per day, with one row per shift and per task line (flat, so Excel can read them).
+  Timesheets: ['TimesheetID', 'UserEmail', 'UserName', 'WorkDate', 'LeaveType', 'LeaveDays', 'WorkedHours', 'AllocatedHours', 'Warnings', 'Comment',
+    'Edited', 'EditCount', 'LastEditedAt', 'EntryStatus', 'LateReason', 'CreatedAt', 'UpdatedAt'],
+  TimesheetShifts: ['ShiftID', 'TimesheetID', 'UserEmail', 'WorkDate', 'ShiftNumber', 'StartTime', 'FinishTime', 'BreakMinutes', 'Hours'],
+  TimesheetTasks: ['TaskLineID', 'TimesheetID', 'UserEmail', 'WorkDate', 'LineNumber', 'Task', 'Block', 'Hours'],
   HsReports: ['ReportID', 'ReportType', 'ReportNumber', 'Status', 'ReportedAt', 'EventDate', 'Location', 'ReportedBy', 'Summary', 'Details'],
   BlockVarieties: ['BlockVarietyID', 'Block', 'Variety', 'AreaHa', 'Active', 'Notes', 'UpdatedAt'],
   Samples: [
@@ -103,7 +108,7 @@ const LEAF_COLOUR_STEPS = 7;
 // written to that sheet; everything else stays in this (Mite Monitoring)
 // sheet. Until then, everything is in this sheet.
 // ---------------------------------------------------------------------------
-const SETUP_TABLES = ['Users', 'Devices', 'Visitors', 'Settings', 'HsReports', 'Hazards', 'Policies', 'PolicyReads', 'BlockVarieties', 'HelpReference'];
+const SETUP_TABLES = ['Users', 'Devices', 'Visitors', 'Settings', 'HsReports', 'Hazards', 'Policies', 'PolicyReads', 'Timesheets', 'TimesheetShifts', 'TimesheetTasks', 'BlockVarieties', 'HelpReference'];
 const SETUP_SHEET_PROP = 'SETUP_SHEET_ID';
 const PLANT_TABLES = ['PlantChecks'];
 const PLANT_SHEET_PROP = 'PLANT_SHEET_ID';
@@ -143,7 +148,7 @@ function ssFor_(table) {
 
 const KEYS = {
   Users: 'UserEmail', BlockVarieties: 'BlockVarietyID', Samples: 'SampleID',
-  LeafAnalysis: 'LeafAnalysisID', AuditLog: 'AuditID', HelpReference: 'HelpID', PlantChecks: 'CheckID', Devices: 'DeviceID', Visitors: 'VisitorID', Settings: 'Key', HsReports: 'ReportID', Hazards: 'HazardID', Policies: 'PolicyID', PolicyReads: 'ReadID'
+  LeafAnalysis: 'LeafAnalysisID', AuditLog: 'AuditID', HelpReference: 'HelpID', PlantChecks: 'CheckID', Devices: 'DeviceID', Visitors: 'VisitorID', Settings: 'Key', HsReports: 'ReportID', Hazards: 'HazardID', Policies: 'PolicyID', PolicyReads: 'ReadID', Timesheets: 'TimesheetID', TimesheetShifts: 'ShiftID', TimesheetTasks: 'TaskLineID'
 };
 
 const DATE_COLUMNS = ['CollectionDate', 'InspectionDate'];
@@ -361,6 +366,10 @@ function applyFormatsAndValidation_() {
   const users = tab('Users');
   columnRange_(users, 'Role').setDataValidation(roleList);
   columnRange_(users, 'AccessCode').setNumberFormat('@');
+  ['Timesheets', 'TimesheetShifts', 'TimesheetTasks'].forEach(t => {
+    const ts = tab(t);
+    ['TimesheetID', 'WorkDate', 'StartTime', 'FinishTime'].forEach(h => { try { columnRange_(ts, h).setNumberFormat('@'); } catch (e) { /* column not on this tab */ } });
+  });
 
   const plant = tab('PlantChecks');
   columnRange_(plant, 'InspectionTime').setNumberFormat('@'); // keep "14:30" as text
@@ -1337,6 +1346,14 @@ function sendTestEmail() {
 // Settings tab (Users & Setup book): Key | Value | Description. The owner edits Value in the sheet.
 // A blank Value means "use the default" so nothing breaks if a row is cleared.
 // ---------------------------------------------------------------------------
+const TS_TASKS_DEFAULT = ['Administration', 'Cleaning', 'Cultivating', 'Fertilising', 'Harvest - Drying/Baling', 'Harvest - Field', 'Harvest - Picker',
+  'Mowing & Slashing (maintenance)', 'Pest Control', 'R&M (Buildings)', 'R&M (Fences/Gardens)', 'R&M (Picking Shed)', 'R&M (Plant & Machinery)', 'Stringing',
+  'Tailing/Cutting', 'Vine Training', 'Weed Spraying', 'Development - Fences', 'Development - Ground prep', 'Development - Irrigation',
+  'Development - Nursery/Planting', 'Development - Posts & Wires'].join('|');
+const TS_PLACES_DEFAULT = ['All', 'YUZU', 'UME', 'Nursery', 'Other', 'Smoko Room', 'Mole Lodge', 'Kailoura Units', 'Offices', 'Workshop', 'Picker 1', 'Picker 2',
+  'Kiln 1', 'Kiln 2', 'Energy Shed 1', 'Energy Shed 2', 'Pump Shed', '13A Mole Road', '13B Mole Road', '13C Mole Road', '17 Mole Road', 'Base Hut', 'REM Woolshed'].join('|');
+const TS_LEAVE_DEFAULT = ['Annual Leave', 'Alternative Leave', 'Sick Leave', 'Stat Holiday', 'Leave Without Pay', 'Other'].join('|');
+
 const SETTING_DEFAULTS = [
   { Key: 'ExportEmails', Value: '', Description: 'Who receives emailed exports (comma separated). Blank = growing@ and jason@nelsonlakeshops.nz (a TEST server emails only the script owner).' },
   { Key: 'HsReportEmails', Value: 'admin@nelsonlakeshops.nz', Description: 'Health & Safety reports (near-miss, accident, hazard, observation) are emailed here straight away.' },
@@ -1344,7 +1361,10 @@ const SETTING_DEFAULTS = [
   { Key: 'EmailReporter', Value: 'FALSE', Description: 'TRUE = email the person who made a report a copy.' },
   { Key: 'AllowAnonymousReports', Value: 'FALSE', Description: 'TRUE = near-miss and observation forms may be sent without a name.' },
   { Key: 'FortnightStartDate', Value: '', Description: 'Time Sheets: first Monday of a pay fortnight, as YYYY-MM-DD. Set after testing.' },
-  { Key: 'TimesheetEditCutoff', Value: 'Monday 08:00', Description: 'Time Sheets: a fortnight stays editable until this time after it ends.' }
+  { Key: 'TimesheetEditCutoff', Value: 'Monday 08:00', Description: 'Time Sheets: a fortnight stays editable until this time (24-hour clock) on the Monday after it ends. Later changes need a reason.' },
+  { Key: 'TimesheetTasks', Value: TS_TASKS_DEFAULT, Description: 'Time Sheets: the list of tasks, separated by | (a vertical bar).' },
+  { Key: 'TimesheetPlaces', Value: TS_PLACES_DEFAULT, Description: 'Time Sheets: places and extra "blocks" (the hop blocks are added automatically), separated by |.' },
+  { Key: 'TimesheetLeaveTypes', Value: TS_LEAVE_DEFAULT, Description: 'Time Sheets: leave types, separated by |.' }
 ];
 
 /** Adds any setting rows that are missing; never changes a Value that is already there. */

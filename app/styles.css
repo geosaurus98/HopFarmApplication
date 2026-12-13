@@ -543,3 +543,32 @@ body[data-section="mites"] .app-header { background: #1a6b21; }
 :root { --muted: #3f4a44; --line: #a9b5a7; }
 input, select, textarea { border-color: #8a9988; }
 .field .hint, .muted.small { color: #3f4a44; }
+
+/* ---------- Time Sheets ---------- */
+.big-tile.timesheets { background: #8dbbe8; }
+.ts-menu .big-tile { min-height: 110px; flex-direction: row; gap: .75rem; }
+.ts-menu .tile-icon { font-size: 1.8rem; line-height: 1; }
+.ts-table { width: 100%; border-collapse: collapse; background: var(--card); }
+.ts-table th, .ts-table td { padding: .6rem .6rem; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+.ts-table td.num, .ts-table th:nth-child(3), .ts-table th:nth-child(4) { text-align: right; white-space: nowrap; }
+.ts-table tbody tr { cursor: pointer; min-height: var(--tap); }
+.ts-table tbody tr:active, .ts-table tbody tr:focus-visible { background: var(--green-light); outline: none; }
+.ts-table tr.future { color: var(--muted); }
+.ts-table tr.filled .ts-date { font-weight: 700; }
+.ts-table .ts-date { white-space: nowrap; font-weight: 600; }
+.ts-table .ts-date .pill { margin-left: .4rem; }
+.ts-table .ts-warn { color: #7a4a00; font-weight: 600; font-size: .9rem; }
+.ts-table .ts-warn .pill { margin-right: .3rem; }
+.ts-table tfoot td { font-weight: 800; border-top: 2px solid var(--text); border-bottom: none; }
+.ts-person { margin-left: auto; min-width: 220px; }
+.ts-day h2 { margin: 1.25rem 0 .5rem; font-size: 1.15rem; }
+.ts-line { border: 2px solid var(--line); border-radius: 12px; padding: .5rem .75rem .75rem; margin-bottom: .6rem; background: #fff; }
+.ts-line-title { font-weight: 700; margin-bottom: .25rem; }
+.ts-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 .75rem; }
+.ts-grid > .field:only-child { grid-column: 1 / -1; }
+@media (max-width: 560px) { .ts-grid { grid-template-columns: 1fr 1fr; } .ts-grid > :nth-child(3) { grid-column: 1 / -1; } .ts-table { font-size: .9rem; } .ts-person { min-width: 0; width: 100%; margin-left: 0; } }
+.ts-summary { margin: 1rem 0 .5rem; padding: .75rem 1rem; border-radius: 12px; background: var(--green-light); font-size: 1.05rem; }
+.ts-summary .warning { margin-top: .35rem; color: #7a4a00; font-weight: 700; }
+.ts-task > :first-child { grid-column: 1 / -1; }
+.ts-task { grid-template-columns: 2fr 1fr; }
+.ts-task > :first-child { grid-column: 1 / -1; }

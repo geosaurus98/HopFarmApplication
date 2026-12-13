@@ -1234,3 +1234,50 @@ test('Policies: seeded with the 14, read records per version, visitors see two, 
   assert.ok(sum.readBy.some((x) => /Col/i.test(x.name)));
   assert.ok(sum.notRead.length > 0);
 });
+
+test('Time sheets: a day with split and past-midnight shifts is saved, warned about, flagged when edited later, and closed periods need a reason', () => {
+  const g = createSeededGas({ split: true });
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Pacific/Auckland' }).format(new Date());
+  const cfg = g.post({ action: 'timesheetConfig', ...COL });
+  assert.equal(cfg.ok, true, 'config: ' + cfg.error);
+  assert.ok(cfg.tasks.includes('Weed Spraying') && cfg.leaveTypes.includes('Sick Leave') && cfg.places.includes('Smoko Room'));
+  const day = { date: today, shifts: [{ start: '06:00', finish: '11:00', breakMinutes: 0 }, { start: '19:00', finish: '04:00', breakMinutes: 30 }],
+    tasks: [{ task: 'Weed Spraying', block: 'All', hours: 10 }], comment: 'Public holiday' };
+  let r = g.post({ action: 'timesheetSave', ...COL, day });
+  assert.equal(r.ok, true, 'save: ' + r.error);
+  assert.equal(r.day.worked, 13.5);
+  assert.deepEqual(r.day.warnings, ['Allocation short 3.5 hrs']);
+  assert.equal(r.day.edited, false);
+  assert.equal(g.table('TimesheetShifts', g.setup).length, 2);
+  assert.equal(g.table('TimesheetTasks', g.setup).length, 1);
+  // Changing it the same day replaces the rows and is not flagged.
+  r = g.post({ action: 'timesheetSave', ...COL, day: { ...day, tasks: [{ task: 'Weed Spraying', block: 'All', hours: 13.5 }] } });
+  assert.equal(r.day.edited, false);
+  assert.deepEqual(r.day.warnings, []);
+  assert.equal(g.table('Timesheets', g.setup).length, 1);
+  assert.equal(g.table('TimesheetTasks', g.setup).length, 1);
+  // Reading back: own days only; others cannot ask for someone else's.
+  let list = g.post({ action: 'timesheetList', ...COL, from: today, to: today });
+  assert.equal(list.days.length, 1);
+  assert.equal(list.days[0].shifts[1].finish, '04:00');
+  assert.equal(g.post({ action: 'timesheetList', ...COL, from: today, to: today, person: ADMIN.email }).ok, false);
+  assert.equal(g.post({ action: 'timesheetList', ...ADMIN, from: today, to: today, person: '*' }).days.length, 1);
+  // Bad input is refused in plain words.
+  assert.match(g.post({ action: 'timesheetSave', ...COL, day: { date: today, shifts: [{ start: '07:00', finish: '' }] } }).error, /both a start and a finish/);
+  assert.match(g.post({ action: 'timesheetSave', ...COL, day: { date: today } }).error, /Enter times/);
+  assert.match(g.post({ action: 'timesheetSave', ...COL, day: { date: today, leaveType: 'Holiday' } }).error, /leave type/);
+  // Leave on its own.
+  r = g.post({ action: 'timesheetSave', ...COL, day: { date: '2099-01-01', leaveType: 'Sick Leave', leaveDays: 0.5, shifts: [{ start: '08:00', finish: '12:00', breakMinutes: 0 }], tasks: [{ task: 'Cleaning', hours: 4 }] } });
+  assert.equal(r.ok, true, r.error);
+  // A closed pay period needs a reason; the day is then marked and the change logged.
+  const old = { date: '2026-01-06', shifts: [{ start: '07:00', finish: '15:00', breakMinutes: 30 }], tasks: [{ task: 'Cleaning', block: 'Kiln 1', hours: 7.5 }] };
+  r = g.post({ action: 'timesheetSave', ...COL, day: old });
+  assert.match(r.error, /Say why/);
+  r = g.post({ action: 'timesheetSave', ...COL, day: { ...old, lateReason: 'Forgot' } });
+  assert.equal(r.ok, true, r.error);
+  assert.equal(r.day.entryStatus, 'Late entry');
+  r = g.post({ action: 'timesheetSave', ...COL, day: { ...old, tasks: [{ task: 'Cleaning', block: 'Kiln 1', hours: 7 }], lateReason: 'Wrong hours' } });
+  assert.equal(r.day.entryStatus, 'Change requested');
+  assert.equal(r.day.edited, true);
+  assert.ok(g.table('AuditLog', g.setup).some((a) => a.TableName === 'Timesheets' && /Wrong hours/.test(a.Summary)));
+});
