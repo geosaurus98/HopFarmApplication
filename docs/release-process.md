@@ -187,3 +187,25 @@ these rows to the `Settings` tab:
 Excel reads the three tabs as flat tables (one row per person per day, per shift, per task
 line). Edits made after the day was first saved are flagged in `Timesheets` (`Edited`,
 `EditCount`, `LastEditedAt`) and written to `AuditLog`.
+
+### Excel link for Time Sheets (1.20.0)
+
+Paste the new `Setup.gs` and `Api.gs`, publish a new version of the same deployment, reload
+the sheet, then run **Hop Farm → Create Excel link for Time Sheets…**. It makes a long secret
+key (kept in the script, not in any sheet) and shows three addresses, one each for
+`Timesheets`, `TimesheetShifts` and `TimesheetTasks`.
+
+In Excel for Windows, for each address:
+
+1. **Data → Get Data → From Other Sources → From Web**, paste the address, OK.
+   (If asked how to connect, choose **Anonymous**: the key in the address is the password.)
+2. Check the preview and choose **Load** (or **Transform Data** first).
+3. Refresh with **Data → Refresh All**, or set the query to refresh when the file opens
+   (Query Properties).
+
+Optional filters on the address: add `&from=2026-12-07&to=2026-12-20` to get one fortnight.
+
+Keep the addresses private: anyone who has one can read the timesheets. To cut off access,
+run the menu item again and choose **Yes** to make a new key; old addresses stop working
+and the new ones must be pasted into Excel. The feed is read only and serves only the three
+Time Sheets tabs.

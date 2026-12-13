@@ -102,7 +102,7 @@ function createGas({ tz = 'Pacific/Auckland', user = 'owner@farm.nz', fileOrder 
     },
     Session: { getActiveUser: () => ({ getEmail: () => user }), getEffectiveUser: () => ({ getEmail: () => user }), getScriptTimeZone: () => tz },
     ContentService: {
-      MimeType: { JSON: 'application/json' },
+      MimeType: { JSON: 'application/json', CSV: 'text/csv', TEXT: 'text/plain' },
       createTextOutput: (text) => ({ text, setMimeType() { return this; }, getContent() { return this.text; } }),
     },
     LockService: { getScriptLock: () => ({ waitLock: () => {}, releaseLock: () => {} }) },
@@ -160,7 +160,7 @@ function createGas({ tz = 'Pacific/Auckland', user = 'owner@farm.nz', fileOrder 
   // Apps Script runs files in the editor's order, which the user controls; test both orders.
   const src = fileOrder.map((f) => fs.readFileSync(path.join(dir, f), 'utf8')).join('\n');
   const exportsList = ['sendTestEmail_', 'setExportRecipients_', 'exportRecipients_', 'setting_', 'settingBool_', 'ensureSettings_', 'SETTING_DEFAULTS', 'riskColour_', 'seedHazards_', 'seedPolicies_', 'POLICY_SEED', 'HAZARD_SEED', 'linkCopiedSheets_', 'runBackup_', 'runWeeklyBackup', 'enableWeeklyBackup_', 'disableWeeklyBackup_', 'backupStatus_', 'dataQualityList_', 'setupHopFarmWorkbook', 'setUpTestCopy_', 'connectionsSummary_', 'connectSetupSheet_', 'connectPlantSheet_', 'buildPlantExport', 'PLANT_OPTIONS', 'PLANT_EXPORT_HEADERS', 'buildLeafExport', 'buildSampleSummary', 'buildDataQualityReport',
-    'doGet', 'doPost', 'requiredLeaves', 'seasonOf', 'weekStarting', 'SCHEMA', 'REPORT_TABS', 'LEAF_EXPORT_HEADERS', 'SUMMARY_HEADERS'];
+    'doGet', 'doPost', 'newExcelKey_', 'excelLinks_',  'requiredLeaves', 'seasonOf', 'weekStarting', 'SCHEMA', 'REPORT_TABS', 'LEAF_EXPORT_HEADERS', 'SUMMARY_HEADERS'];
   const gs = new Function(...Object.keys(globals), `${src}\n;return {${exportsList.join(',')}};`)(...Object.values(globals));
 
   // Tabs are looked up in whichever spreadsheet now holds them.

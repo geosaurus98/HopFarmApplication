@@ -256,6 +256,7 @@ function onOpen() {
     .addItem('Turn off weekly backup', 'disableWeeklyBackup')
     .addSeparator()
     .addItem('Repair / extend workbook structure', 'setupHopFarmWorkbook')
+    .addItem('Create Excel link for Time Sheets…', 'createExcelLink')
     .addItem('Build plant checks export', 'buildPlantExport')
     .addSeparator()
     .addItem('Connect Users & Setup sheet…', 'connectSetupSheet')
@@ -1444,4 +1445,33 @@ function seedPolicies_() {
   const sh = ssFor_('Policies').getSheetByName('Policies');
   if (!sh || sh.getLastRow() > 1) return false;
   return seedIfEmpty_(sh, POLICY_SEED);
+}
+
+// ---------------------------------------------------------------------------
+// Excel link for Time Sheets: makes the secret key and shows the three web addresses.
+// ---------------------------------------------------------------------------
+function excelLinks_(baseUrl, key) {
+  return EXCEL_TABLES.map(t => ({ table: t, url: baseUrl + '?excel=' + t + '&key=' + key }));
+}
+
+function newExcelKey_() {
+  const key = (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, '');
+  PropertiesService.getScriptProperties().setProperty(EXCEL_KEY_PROP, key);
+  return key;
+}
+
+function createExcelLink() {
+  const ui = SpreadsheetApp.getUi();
+  let key = excelKey_();
+  if (key) {
+    const r = ui.alert('Excel link', 'There is already an Excel key. Make a NEW one? (Links already set up in Excel will stop working.)', ui.ButtonSet.YES_NO);
+    if (r === ui.Button.YES) key = newExcelKey_();
+  } else {
+    key = newExcelKey_();
+  }
+  const base = ScriptApp.getService().getUrl();
+  ui.alert('Excel links for Time Sheets',
+    'In Excel: Data > From Web, paste one address, and repeat for each table. Keep these addresses private: anyone with one can read the timesheets.\n\n' +
+    excelLinks_(base, key).map(l => l.table + ':\n' + l.url).join('\n\n') +
+    '\n\n(If the address does not end in /exec, publish a new version of the web app first.)', ui.ButtonSet.OK);
 }

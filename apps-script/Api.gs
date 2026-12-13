@@ -23,7 +23,8 @@ const PULL_OVERLAP_MS = 5 * 60 * 1000;     // re-send records changed near the l
 const INITIAL_LEAF_HISTORY_DAYS = 400;     // leaves cached on a device on first sync
 const PHOTO_FOLDER_NAME = 'Hop Farm Photos';
 
-function doGet() {
+function doGet(e) {
+  if (e && e.parameter && e.parameter.excel) return excelFeed_(e.parameter);
   return json_({ ok: true, app: 'Hop Farm API', version: API_VERSION, environment: environment_() });
 }
 
@@ -1418,3 +1419,46 @@ function tsList_(user, body) {
   return { days: days, people: people };
 }
 function requireAdminQuiet_(user) { try { requireAdmin_(user); return true; } catch (e) { return false; } }
+
+// ---------------------------------------------------------------------------
+// Excel feed (Power Query reads this). One CSV per Time Sheets tab, at
+//   <web app address>?excel=Timesheets&key=<secret>   (also TimesheetShifts, TimesheetTasks)
+// The secret is made from the Hop Farm menu (Create Excel link) and kept in Script Properties.
+// Optional: &from=YYYY-MM-DD&to=YYYY-MM-DD limits the days. Read only; nothing here can change data.
+// ---------------------------------------------------------------------------
+const EXCEL_KEY_PROP = 'EXCEL_KEY';
+const EXCEL_TABLES = ['Timesheets', 'TimesheetShifts', 'TimesheetTasks'];
+
+function excelKey_() { return PropertiesService.getScriptProperties().getProperty(EXCEL_KEY_PROP) || ''; }
+
+function sameText_(a, b) {
+  a = String(a); b = String(b);
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+
+function excelCsv_(table, from, to) {
+  if (EXCEL_TABLES.indexOf(table) === -1) throw new Error('Unknown table.');
+  const sh = ssFor_(table).getSheetByName(table);
+  const headers = SCHEMA[table];
+  const fmt = (col, v) => {
+    if (v instanceof Date) return col === 'WorkDate' ? Utilities.formatDate(v, tz_(), 'yyyy-MM-dd')
+      : (col === 'StartTime' || col === 'FinishTime') ? Utilities.formatDate(v, tz_(), 'HH:mm') : v.toISOString();
+    if (col === 'Edited') return toBool_(v) ? 'TRUE' : 'FALSE';
+    return v === null || v === undefined ? '' : v;
+  };
+  const rows = (sh ? readSheetObjects_(sh) : []).map(r => headers.map(h => fmt(h, r[h])))
+    .filter(r => { const d = String(r[headers.indexOf('WorkDate')]); return (!from || d >= from) && (!to || d <= to); });
+  return toCsv_(headers, rows);
+}
+
+function excelFeed_(p) {
+  const key = excelKey_();
+  if (!key || !sameText_(p.key || '', key) || EXCEL_TABLES.indexOf(String(p.excel)) === -1) {
+    return ContentService.createTextOutput('Not found.').setMimeType(ContentService.MimeType.TEXT);
+  }
+  const ok = v => (/^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) ? String(v) : '');
+  return ContentService.createTextOutput(excelCsv_(String(p.excel), ok(p.from), ok(p.to))).setMimeType(ContentService.MimeType.CSV);
+}

@@ -1281,3 +1281,30 @@ test('Time sheets: a day with split and past-midnight shifts is saved, warned ab
   assert.equal(r.day.edited, true);
   assert.ok(g.table('AuditLog', g.setup).some((a) => a.TableName === 'Timesheets' && /Wrong hours/.test(a.Summary)));
 });
+
+test('Excel feed: needs the secret key, serves the three time sheet tables as CSV, and cannot read anything else', () => {
+  const g = createSeededGas({ split: true });
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Pacific/Auckland' }).format(new Date());
+  assert.equal(g.post({ action: 'timesheetSave', ...COL, day: { date: today, comment: 'Stat, "quoted"', shifts: [{ start: '07:00', finish: '15:30', breakMinutes: 30 }],
+    tasks: [{ task: 'Cleaning', block: 'Kiln 1', hours: 8 }] } }).ok, true);
+  const get = (p) => g.gs.doGet({ parameter: p }).getContent();
+  // No key made yet: nothing is served.
+  assert.equal(get({ excel: 'Timesheets', key: '' }), 'Not found.');
+  const key = g.gs.newExcelKey_();
+  assert.ok(key.length >= 32);
+  assert.equal(get({ excel: 'Timesheets', key: 'wrong' }), 'Not found.');
+  assert.equal(get({ excel: 'Users', key }), 'Not found.');
+  const sheet = get({ excel: 'Timesheets', key }).trim().split('\r\n');
+  assert.match(sheet[0], /^TimesheetID,UserEmail,UserName,WorkDate,/);
+  assert.equal(sheet.length, 2);
+  assert.match(sheet[1], new RegExp(`col@farm.nz\\|${today},col@farm.nz,.*,${today},`));
+  assert.match(sheet[1], /"Stat, ""quoted"""/);
+  const shifts = get({ excel: 'TimesheetShifts', key }).trim().split('\r\n');
+  assert.match(shifts[1], /,1,07:00,15:30,30,8$/);
+  assert.equal(get({ excel: 'TimesheetTasks', key }).trim().split('\r\n').length, 2);
+  // Date range.
+  assert.equal(get({ excel: 'Timesheets', key, from: '2099-01-01' }).trim().split('\r\n').length, 1);
+  // The normal API address still answers.
+  assert.equal(JSON.parse(g.gs.doGet().getContent()).ok, true);
+  assert.equal(g.gs.excelLinks_('https://x/exec', key)[2].url, `https://x/exec?excel=TimesheetTasks&key=${key}`);
+});
