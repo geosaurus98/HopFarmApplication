@@ -60,9 +60,9 @@ export async function viewLeave() {
   const queue = ((await db.getMeta('leaveQueue')) || []).filter((x) => String(x.by).toLowerCase() === me());
   const failed = ((await db.getMeta('leaveFailed')) || []).filter((x) => String(x.by).toLowerCase() === me());
 
-  function card(r, actions) {
+  function card(r, actions, showName = false) {
     return h('div', { class: 'card leave-card', dataset: { id: r.id || '' } },
-      h('div', { class: 'row wrap' }, h('strong', {}, r.name && r.person !== me() ? `${r.name} · ${r.type}` : r.type), statusPill(r.status),
+      h('div', { class: 'row wrap' }, h('strong', {}, showName || (r.name && r.person !== me()) ? `${r.name || String(r.person || '').split('@')[0] || 'Someone'} · ${r.type}` : r.type), statusPill(r.status),
         r.pastDated ? h('span', { class: 'pill draft' }, 'After the fact') : null),
       h('div', {}, periodText(r)),
       h('div', { class: 'muted small' }, `${daysText(r.days)} · back at work ${dateText(r.returnDate)}`),
@@ -99,7 +99,7 @@ export async function viewLeave() {
         const note = h('input', { type: 'text', maxlength: 500, placeholder: 'Note (optional)', 'aria-label': 'Note to the person' });
         return card(r, h('div', {}, note, h('div', { class: 'row end' },
           h('button', { class: 'btn secondary', type: 'button', dataset: { decline: r.id }, onclick: () => act(() => api('leaveDecide', { id: r.id, decision: 'decline', note: note.value }), 'Declined.') }, 'Decline'),
-          h('button', { class: 'btn primary big approve', type: 'button', dataset: { approve: r.id }, onclick: () => act(() => api('leaveDecide', { id: r.id, decision: 'approve', note: note.value }), 'Approved.') }, 'Approve'))));
+          h('button', { class: 'btn primary big approve', type: 'button', dataset: { approve: r.id }, onclick: () => act(() => api('leaveDecide', { id: r.id, decision: 'approve', note: note.value }), 'Approved.') }, 'Approve'))), true);
       })) : null);
   }
 

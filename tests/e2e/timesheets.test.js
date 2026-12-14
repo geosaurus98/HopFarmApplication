@@ -109,6 +109,7 @@ test('time sheets: enter a split day, see warnings, save offline, sync, see the 
     await page.waitForSelector('#leaveBadge:has-text("1 waiting")');
     await page.click('#tsLeaveBtn');
     await page.waitForSelector('#leaveWaiting [data-approve]');
+    assert.match(await page.textContent('#leaveWaiting .leave-card strong'), /^Cole Collector · /);
     await shot('ts-06-leave-approve');
     await page.click('#leaveWaiting [data-approve]');
     await page.waitForFunction(() => !document.querySelector('#leaveWaiting [data-approve]'));
