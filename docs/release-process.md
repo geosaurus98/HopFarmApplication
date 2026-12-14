@@ -296,4 +296,4 @@ They count in the badge on the Needs Attention tile like other warnings.
 ## 1.26.0 / 1.26.1 (test site)
 
 - Server: paste the new `Api.gs` (new action `hsMarkReviewed`); publish a new version. No new tabs.
-- H&S Reports are in sections: **New** (near-miss and observation reports not yet looked at), **Open** (accidents, hazards waiting for approval), **In progress** (accident page 2 saved), **Closed** (collapsed). An admin taps **Mark as reviewed** on a near-miss or observation to move it to Closed.
+- H&S Reports are in sections: **Open** (accidents, hazards waiting for approval) first, then **New** (near-miss and observation reports not yet looked at), **In progress** (accident page 2 saved), **Closed** (collapsed). An admin taps **Mark as reviewed** on a near-miss or observation to move it to Closed.

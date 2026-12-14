@@ -281,7 +281,7 @@ export async function viewHsReports() {
       ? h('details', { class: 'report-group', id: `hsGroup-${key}` }, h('summary', {}, head), body)
       : h('section', { class: 'report-group', id: `hsGroup-${key}` }, h('h2', { class: 'report-group-head' }, head), body);
   };
-  list.replaceChildren(section('new', '★ New: just reported, not yet looked at', 'fresh'), section('open', '● Open: still to be completed', 'awaiting'), section('progress', '◐ In progress: being reviewed', 'progress'),
+  list.replaceChildren(section('open', '● Open: still to be completed', 'awaiting'), section('new', '★ New: just reported, not yet looked at', 'fresh'), section('progress', '◐ In progress: being reviewed', 'progress'),
     section('closed', '✓ Closed', 'complete', true));
 }
 
