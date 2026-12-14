@@ -572,3 +572,7 @@ input, select, textarea { border-color: #8a9988; }
 .ts-task > :first-child { grid-column: 1 / -1; }
 .ts-task { grid-template-columns: 2fr 1fr; }
 .ts-task > :first-child { grid-column: 1 / -1; }
+.leave-card { margin-bottom: .75rem; }
+.leave-card .row { gap: .5rem; }
+.leave-card input[type="text"] { margin: .5rem 0; }
+.tile-badge { z-index: 1; }

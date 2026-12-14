@@ -1319,3 +1319,55 @@ test('Excel feed: needs the secret key, serves the three time sheet tables as CS
   assert.equal(JSON.parse(g.gs.doGet().getContent()).ok, true);
   assert.equal(g.gs.excelLinks_('https://x/exec', key)[3].url, `https://x/exec?excel=TimesheetTasks&key=${key}`);
 });
+
+test('Leave: requests count working days (holidays, half days), are emailed, approved only by the owner, and can be withdrawn', () => {
+  const g = createSeededGas({ split: true });
+  const req = (extra = {}) => ({ requestId: 'leave-req-' + Math.random().toString(36).slice(2, 10), type: 'Annual Leave', first: '2027-02-01', last: '2027-02-05', ...extra });
+  const send = (r, auth = COL) => g.post({ action: 'leaveRequest', ...auth, request: r });
+  // Mon 1 Feb 2027 is the Nelson Anniversary: Tue to Fri = 4 working days.
+  let r = send(req());
+  assert.equal(r.ok, true, r.error);
+  assert.equal(r.request.days, 4);
+  assert.equal(r.request.returnDate, '2027-02-09'); // Mon 8 Feb is Waitangi Day (observed)
+  assert.equal(r.request.status, 'Pending');
+  assert.equal(g.mail.sent.length, 1);
+  assert.deepEqual(g.mail.sent[0].to.split(','), ['admin@nelsonlakeshops.nz']);
+  // Half day at the start and end only.
+  r = send(req({ first: '2027-02-02', last: '2027-02-03', firstHalf: true, lastHalf: true }));
+  assert.equal(r.request.days, 1);
+  r = send(req({ first: '2027-02-02', last: '2027-02-02', firstHalf: true }));
+  assert.equal(r.request.days, 0.5);
+  // Duplicate sends are kept once.
+  const dup = req({ first: '2027-03-01', last: '2027-03-02' });
+  send(dup); assert.equal(send(dup).duplicate, true);
+  // Plain words for mistakes.
+  assert.match(send(req({ type: 'Holiday' })).error, /leave type/);
+  assert.match(send(req({ first: '2027-02-05', last: '2027-02-02' })).error, /cannot be before/);
+  assert.match(send(req({ first: '2027-02-06', last: '2027-02-07' })).error, /No working days/);
+  // A person sees only their own; the owner sees all and the waiting list.
+  assert.equal(g.post({ action: 'leaveList', ...COL, scope: 'mine' }).requests.length, 4);
+  assert.equal(g.post({ action: 'leaveList', ...COL, scope: 'pending' }).ok, false);
+  const pending = g.post({ action: 'leaveList', ...ADMIN, scope: 'pending' }).requests;
+  assert.equal(pending.length, 4);
+  assert.equal(g.post({ action: 'leaveList', ...ADMIN, scope: 'mine' }).requests.length, 0);
+  // Only the owner decides, once.
+  const id = pending[0].id;
+  assert.equal(g.post({ action: 'leaveDecide', ...COL, id, decision: 'approve' }).ok, false);
+  r = g.post({ action: 'leaveDecide', ...ADMIN, id, decision: 'approve', note: 'Enjoy' });
+  assert.equal(r.request.status, 'Approved');
+  assert.equal(r.request.approverNote, 'Enjoy');
+  assert.match(g.post({ action: 'leaveDecide', ...ADMIN, id, decision: 'decline' }).error, /already been approved/);
+  // Withdrawing approved leave tells the owner's address; someone else's request cannot be withdrawn.
+  const mailBefore = g.mail.sent.length;
+  assert.equal(g.post({ action: 'leaveCancel', ...LAB, id }).ok, false);
+  r = g.post({ action: 'leaveCancel', ...COL, id });
+  assert.equal(r.request.status, 'Cancelled');
+  assert.equal(g.mail.sent.length, mailBefore + 1);
+  assert.match(g.post({ action: 'leaveCancel', ...COL, id }).error, /already cancelled/);
+  // Past dates are recorded after the fact and flagged.
+  r = send(req({ first: '2026-12-01', last: '2026-12-02', type: 'Sick Leave' }));
+  assert.equal(r.request.pastDated, true);
+  assert.equal(g.table('LeaveRequests', g.setup).length, 5);
+  // The timesheet config carries the holidays.
+  assert.ok(g.post({ action: 'timesheetConfig', ...COL }).holidays.some((h) => h.date === '2027-02-01' && /Nelson/.test(h.name)));
+});

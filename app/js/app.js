@@ -9,6 +9,7 @@ import { initRegister } from './register.js';
 import { initPolicies } from './policies.js';
 import { initHs, flushHsReports } from './hs.js';
 import { initTimesheets, flushTimesheets } from './timesheets.js';
+import { initLeave, flushLeave } from './leave.js';
 import { initMenus, menuRoutes, visitorRoutes, flushVisitors } from './menus.js';
 import { MITE_HELP, PLANT_HELP, sheetHelp, helpSection } from './help.js';
 
@@ -42,6 +43,7 @@ async function boot() {
   initMenus({ main, go, session: () => session });
   initHs({ main, go, session: () => session });
   initTimesheets({ main, go, session: () => session });
+  initLeave({ main, go, session: () => session });
   initRegister({ main, go, session: () => session });
   initPolicies({ main, go, session: () => session });
   // Ask the browser not to evict our data under storage pressure.
@@ -475,6 +477,7 @@ function homeSection() {
 async function viewHome() {
   flushHsReports().catch(() => {});
   flushTimesheets().catch(() => {});
+  flushLeave().catch(() => {});
   const only = homeSection();
   if (only) return go(only.hash);
   const mites = L.hasSection(session.user, 'Mites');

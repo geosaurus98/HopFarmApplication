@@ -1,6 +1,6 @@
 # Plan: Leave requests
 
-Status: **plan only. Nothing is built.** Based on the paper *Leave Application*
+Status: **built in 1.21.0** (request form, working-day count with public holidays and half days, My leave, owner approval, emails, offline queue, approved leave shown on the fortnight view). Not built: leave balances, Excel export of leave, a printable view like the paper form. Original plan: Based on the paper *Leave Application*
 form (version 1, 27/03/2023). Sits under Time Sheets.
 
 ## What the form becomes

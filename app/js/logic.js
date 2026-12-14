@@ -788,3 +788,41 @@ export function isPeriodClosed(iso, nowLocal, startIso, cutoff) {
 }
 
 export const fmtHours = (h) => (Math.round((Number(h) || 0) * 100) / 100).toFixed(2).replace(/\.?0+$/, '') || '0';
+
+// ---------------------------------------------------------------------------
+// Leave. Working days skip weekends and public holidays; a half day is allowed
+// only at the start or end of a request. The server repeats these calculations.
+// ---------------------------------------------------------------------------
+export function isWorkingDay(iso, holidays = []) {
+  const dow = new Date(`${iso}T00:00:00Z`).getUTCDay();
+  return dow !== 0 && dow !== 6 && !holidays.some((h) => h.date === iso);
+}
+
+export function leaveWorkingDays(first, last, firstHalf, lastHalf, holidays = []) {
+  if (!first || !last || last < first) return 0;
+  let n = 0;
+  for (let d = first; d <= last; d = addDays(d, 1)) {
+    if (!isWorkingDay(d, holidays)) continue;
+    n += 1;
+    if (d === first && firstHalf) n -= 0.5;
+    else if (d === last && lastHalf) n -= 0.5;
+  }
+  return n;
+}
+
+export function leaveReturnDate(last, holidays = []) {
+  if (!last) return '';
+  let d = addDays(last, 1);
+  while (!isWorkingDay(d, holidays)) d = addDays(d, 1);
+  return d;
+}
+
+/** The working days an approved request covers, e.g. to show them on the timesheet: [{date, half}]. */
+export function leaveDaysCovered(req, holidays = []) {
+  const out = [];
+  for (let d = req.first; d <= req.last; d = addDays(d, 1)) {
+    if (!isWorkingDay(d, holidays)) continue;
+    out.push({ date: d, half: (d === req.first && req.firstHalf) || (d === req.last && req.lastHalf) });
+  }
+  return out;
+}

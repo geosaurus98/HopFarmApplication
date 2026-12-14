@@ -70,9 +70,39 @@ test('time sheets: enter a split day, see warnings, save offline, sync, see the 
     assert.equal(g.table('Timesheets', g.setup).length, 2);
     await shot('ts-03-fortnight');
 
+    // ---- Leave: request as Cole, approve as the owner, see it approved ----
+    await page.goto(`${url}/#/timesheets/leave`);
+    await page.waitForSelector('#leaveNew');
+    await page.click('#leaveNew');
+    await page.waitForSelector('#lvSend');
+    await page.selectOption('#lvType', 'Annual Leave');
+    await page.fill('#lvFirst', '2027-02-01');
+    await page.fill('#lvLast', '2027-02-05');
+    await page.dispatchEvent('#lvLast', 'change');
+    // Mon 1 Feb is the Nelson Anniversary: four working days, back on Tue 9 Feb (Mon 8 is Waitangi Day observed).
+    await page.waitForSelector('#lvDaysText:has-text("4 working days")');
+    assert.match(await page.textContent('#leaveInfo'), /Nelson Anniversary Day/);
+    await shot('ts-05-leave-form');
+    await page.click('#lvSend');
+    await page.waitForSelector('#leaveList .leave-card');
+    await page.waitForSelector('#leaveList .pill:has-text("Pending")');
+    assert.equal(g.table('LeaveRequests', g.setup).length, 1);
+    await page.goto(`${url}/#/login/code`);
+    await page.fill('#login', 'ana'); await page.fill('#code', '111111');
+    await page.click('button:has-text("Sign in")');
+    await page.waitForSelector('.tiles');
+    await page.goto(`${url}/#/timesheets`);
+    await page.waitForSelector('#leaveBadge:has-text("1 waiting")');
+    await page.click('#tsLeaveBtn');
+    await page.waitForSelector('#leaveWaiting [data-approve]');
+    await shot('ts-06-leave-approve');
+    await page.click('#leaveWaiting [data-approve]');
+    await page.waitForFunction(() => !document.querySelector('#leaveWaiting [data-approve]'));
+    assert.equal(g.table('LeaveRequests', g.setup)[0].Status, 'Approved');
+
     // Phone width: no sideways scrolling.
     await page.setViewportSize({ width: 390, height: 800 });
-    for (const hash of ['#/timesheets', '#/timesheets/fortnight', `#/timesheets/day/${yesterday}`]) {
+    for (const hash of ['#/timesheets', '#/timesheets/leave', '#/timesheets/leave/new', '#/timesheets/fortnight', `#/timesheets/day/${yesterday}`]) {
       await page.goto(`${url}/${hash}`);
       await page.waitForTimeout(300);
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true, `${hash} scrolls sideways`);

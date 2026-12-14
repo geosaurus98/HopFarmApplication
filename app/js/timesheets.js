@@ -31,13 +31,13 @@ export const hoursLabel = (h2) => `${Math.floor(h2)}:${pad(Math.round((h2 % 1) *
 // ---------------------------------------------------------------------------
 // Settings (task, place and leave lists, pay period) and this person's days, kept on the tablet.
 // ---------------------------------------------------------------------------
-const EMPTY_CONFIG = { tasks: [], places: [], leaveTypes: [], fortnightStart: L.TS_DEFAULT_FORTNIGHT_START, cutoff: '08:00' };
-async function loadConfig() {
+const EMPTY_CONFIG = { tasks: [], places: [], leaveTypes: [], holidays: [], fortnightStart: L.TS_DEFAULT_FORTNIGHT_START, cutoff: '08:00' };
+export async function loadConfig() {
   let cfg = (await db.getMeta('tsConfig')) || EMPTY_CONFIG;
   if (navigator.onLine) {
     try {
       const res = await api('timesheetConfig');
-      cfg = { tasks: res.tasks, places: res.places, leaveTypes: res.leaveTypes, fortnightStart: res.fortnightStart, cutoff: res.cutoff };
+      cfg = { tasks: res.tasks, places: res.places, leaveTypes: res.leaveTypes, holidays: res.holidays || [], fortnightStart: res.fortnightStart, cutoff: res.cutoff };
       await db.setMeta('tsConfig', cfg);
     } catch (e) { /* keep what we have */ }
   }
@@ -94,6 +94,11 @@ export async function viewFortnight(anchorDate) {
   const admin = L.isAdminRole(ctx.session().user.Role);
   let person = me();
   let days = await loadDays();
+  // Approved leave from "My leave", shown on days with no timesheet yet.
+  const leaveOn = {};
+  for (const r of (((await db.getMeta('leaveMine')) || {})[me()] || []).filter((x) => x.status === 'Approved')) {
+    for (const c of L.leaveDaysCovered(r, cfg.holidays || [])) leaveOn[c.date] = `${r.type}${c.half ? ' (half day)' : ''} · approved`;
+  }
   const body = h('div', {});
   const personSel = h('select', { id: 'tsPerson', 'aria-label': 'Whose timesheet' });
   const total = h('strong', { id: 'tsTotal' });
@@ -108,7 +113,7 @@ export async function viewFortnight(anchorDate) {
         d.edited ? h('span', { class: 'pill draft', title: `Edited ${d.editCount} time${d.editCount === 1 ? '' : 's'}` }, 'Edited') : null] : [];
       const cells = [
         h('td', { class: 'ts-date' }, dayLabel(date), date === today ? h('span', { class: 'pill awaiting' }, 'Today') : null),
-        h('td', {}, d ? shiftText(d) : '', d && d.leaveType ? h('div', { class: 'small' }, `${d.leaveType}${d.leaveDays === 0.5 ? ' (half day)' : ''}`) : null),
+        h('td', {}, d ? shiftText(d) : '', !d && leaveOn[date] ? h('div', { class: 'small muted' }, leaveOn[date]) : null, d && d.leaveType ? h('div', { class: 'small' }, `${d.leaveType}${d.leaveDays === 0.5 ? ' (half day)' : ''}`) : null),
         h('td', { class: 'num' }, d ? breakText(d) : ''),
         h('td', { class: 'num' }, d && d.worked ? L.fmtHours(d.worked) : ''),
         h('td', { class: 'ts-warn' }, d ? (d.warnings || []).map((w) => h('div', {}, w)) : '', ...flags)];

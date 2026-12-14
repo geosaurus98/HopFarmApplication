@@ -349,3 +349,16 @@ test('time sheet hours, warnings and pay periods', () => {
   assert.equal(L.isPeriodClosed('2026-12-20', '2026-12-21 07:59', '2026-12-07', '08:00'), false);
   assert.equal(L.isPeriodClosed('2026-12-20', '2026-12-21 08:01', '2026-12-07', '08:00'), true);
 });
+
+test('leave working days, half days and return date', () => {
+  const hol = [{ date: '2027-02-01', name: 'Nelson Anniversary Day' }];
+  assert.equal(L.leaveWorkingDays('2027-02-01', '2027-02-05', false, false, hol), 4);
+  assert.equal(L.leaveWorkingDays('2027-02-01', '2027-02-05', false, false, []), 5);
+  assert.equal(L.leaveWorkingDays('2027-02-02', '2027-02-03', true, true, hol), 1);
+  assert.equal(L.leaveWorkingDays('2027-02-02', '2027-02-02', true, false, hol), 0.5);
+  assert.equal(L.leaveWorkingDays('2027-02-06', '2027-02-07', false, false, hol), 0);
+  assert.equal(L.leaveReturnDate('2027-02-05', hol), '2027-02-08');
+  assert.equal(L.leaveReturnDate('2027-02-05', [{ date: '2027-02-08' }]), '2027-02-09');
+  assert.deepEqual(L.leaveDaysCovered({ first: '2027-02-04', last: '2027-02-09', lastHalf: true }, []),
+    [{ date: '2027-02-04', half: false }, { date: '2027-02-05', half: false }, { date: '2027-02-08', half: false }, { date: '2027-02-09', half: true }]);
+});

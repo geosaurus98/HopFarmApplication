@@ -8,6 +8,7 @@ import { h, mount, toast, field } from './ui.js';
 import { viewPolicyList, viewPolicy, viewPolicyReads, unreadCount, refreshUnread } from './policies.js';
 import { viewHazardRegister, viewVisitorRegister } from './register.js';
 import { viewFortnight, viewDay } from './timesheets.js';
+import { viewLeave, viewLeaveForm } from './leave.js';
 import { viewHsForm, viewHsReports, viewHsReport, FORM_OF_PATH, flushHsReports } from './hs.js';
 
 let ctx; // shared helpers from app.js: { main, go, session }
@@ -51,7 +52,8 @@ export const menuRoutes = [
   [/^#\/timesheets$/, viewTimesheets],
   [/^#\/timesheets\/fortnight(?:\/(\d{4}-\d{2}-\d{2}))?$/, (d) => { if (!guard('Time Sheets')) viewFortnight(d); }],
   [/^#\/timesheets\/day\/(\d{4}-\d{2}-\d{2})$/, (d) => { if (!guard('Time Sheets')) viewDay(d); }],
-  [/^#\/timesheets\/leave$/, () => { if (!guard('Time Sheets')) comingSoon('Leave Application', 'Leave applications are coming soon. For now, record leave on the Daily Timesheet.'); }],
+  [/^#\/timesheets\/leave$/, () => { if (!guard('Time Sheets')) viewLeave(); }],
+  [/^#\/timesheets\/leave\/new$/, () => { if (!guard('Time Sheets')) viewLeaveForm(); }],
 ];
 
 /** Visitor screens: no sign-in needed, and nothing on them is private. */
@@ -105,11 +107,17 @@ function viewHsPage(path) {
 
 function viewTimesheets() {
   if (guard('Time Sheets')) return;
+  const leaveTile = bigTile('#/timesheets/leave', 'Leave Application', 'timesheets', { id: 'tsLeaveBtn' }, '🌴');
   mount(ctx.main(),
     h('h1', {}, 'Time Sheets'),
     h('div', { class: 'tiles two big-tiles ts-menu', id: 'tsMenu' },
       bigTile('#/timesheets/fortnight', 'Daily Timesheet', 'timesheets', { id: 'tsDaily' }, '🕒'),
-      bigTile('#/timesheets/leave', 'Leave Application', 'timesheets', { id: 'tsLeaveBtn' }, '🌴')));
+      leaveTile));
+  if (ctx.session().user.Role === 'Owner' && navigator.onLine) {
+    api('leaveList', { scope: 'pending' }).then((res) => {
+      if (res.requests.length) leaveTile.append(h('span', { class: 'tile-badge', id: 'leaveBadge' }, `${res.requests.length} waiting`));
+    }).catch(() => {});
+  }
 }
 
 // ---------------------------------------------------------------------------

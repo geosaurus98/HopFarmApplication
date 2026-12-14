@@ -237,3 +237,22 @@ For Payroll with real dates and numbers, add this step after `Headers` and end w
 ```
     Typed = Table.TransformColumnTypes(Headers, {{"WorkDate", type date}, {"WorkedHours", type number}, {"AllocatedHours", type number}, {"LeaveDays", type number}, {"TotalBreakMin", type number}}, "en-NZ")
 ```
+
+## Server changes in 1.21.0
+
+Adds Leave Application. Paste the new `Setup.gs` and `Api.gs`, publish a new version, then run
+**Hop Farm → Repair / extend workbook structure**. It creates the `LeaveRequests` tab (Users & Setup
+book) and adds two Settings rows:
+
+- `LeaveEmails`: where new requests, and withdrawn approved requests, are emailed (default
+  admin@nelsonlakeshops.nz). The email has the details and a one-row CSV attached.
+- `PublicHolidays`: `YYYY-MM-DD Name` separated by `|`. Seeded with the NZ holidays and Nelson
+  Anniversary from Dec 2026 to Dec 2027. **Please check these against the official list**, and add
+  next year's before they run out. Holidays are not counted as working days.
+
+How it works: a person requests leave (first and last day, a half day allowed at the start or end
+only, working days worked out and correctable); it is **Pending** until the **Owner** approves or
+declines it from Time Sheets → Leave Application. People see their last 12 months. Anyone can
+withdraw a pending or approved request (the owner's address is emailed for an approved one). Dates
+already past are recorded after the fact and flagged, and still need approval. Approved leave is
+shown on the fortnight view for days with no timesheet. No leave balances yet.

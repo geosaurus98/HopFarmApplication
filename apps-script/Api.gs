@@ -64,6 +64,10 @@ function doPost(e) {
       case 'hsReviewHazard': return json_(Object.assign({ ok: true }, hsReviewHazard_(user, body)));
       case 'policyRead': return json_(Object.assign({ ok: true }, policyRead_(user, body)));
       case 'policyReads': return json_({ ok: true, policies: policyReadsSummary_(user) });
+      case 'leaveRequest': return json_(Object.assign({ ok: true }, leaveRequest_(user, body.request || {})));
+      case 'leaveList': return json_(Object.assign({ ok: true }, leaveList_(user, body)));
+      case 'leaveCancel': return json_(Object.assign({ ok: true }, leaveCancel_(user, body)));
+      case 'leaveDecide': return json_(Object.assign({ ok: true }, leaveDecide_(user, body)));
       case 'timesheetConfig': return json_(Object.assign({ ok: true }, tsConfig_(user)));
       case 'timesheetSave': return json_(Object.assign({ ok: true }, tsSave_(user, body.day || {})));
       case 'timesheetList': return json_(Object.assign({ ok: true }, tsList_(user, body)));
@@ -1227,7 +1231,7 @@ function tsConfig_(user) {
     const n = String(b.Block).trim();
     if (blocks.indexOf(n) === -1) blocks.push(n);
   });
-  return { tasks: tsLines_('TimesheetTasks'), places: blocks.concat(tsLines_('TimesheetPlaces')), leaveTypes: tsLines_('TimesheetLeaveTypes'),
+  return { tasks: tsLines_('TimesheetTasks'), places: blocks.concat(tsLines_('TimesheetPlaces')), leaveTypes: tsLines_('TimesheetLeaveTypes'), holidays: leaveHolidays_(),
     fortnightStart: tsFortnightStart_(), cutoff: tsCutoff_() };
 }
 
@@ -1511,4 +1515,174 @@ function excelFeed_(p) {
   }
   const ok = v => (/^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) ? String(v) : '');
   return ContentService.createTextOutput(excelCsv_(String(p.excel), ok(p.from), ok(p.to))).setMimeType(ContentService.MimeType.CSV);
+}
+
+
+// ---------------------------------------------------------------------------
+// Leave requests
+// A request is Pending until the Owner approves or declines it. The first and last day can each be a
+// half day (never a day in the middle). Working days skip weekends and public holidays.
+// ---------------------------------------------------------------------------
+const LEAVE_STATUSES = ['Pending', 'Approved', 'Declined', 'Cancelled'];
+
+function leaveHolidays_() {
+  return String(setting_('PublicHolidays') || '').split('|').map(x => x.trim()).filter(Boolean).map(x => {
+    const m = /^(\d{4}-\d{2}-\d{2})\s*(.*)$/.exec(x);
+    return m ? { date: m[1], name: m[2] } : null;
+  }).filter(Boolean);
+}
+function leaveIsWorkingDay_(iso, holidays) {
+  const dow = new Date(iso + 'T00:00:00Z').getUTCDay();
+  return dow !== 0 && dow !== 6 && !holidays.some(h => h.date === iso);
+}
+/** Working days from first to last (weekends and holidays skipped); a half day at the start or end counts 0.5. */
+function leaveWorkingDays_(first, last, firstHalf, lastHalf, holidays) {
+  let n = 0;
+  for (let d = first; d <= last; d = tsAddDays_(d, 1)) {
+    if (!leaveIsWorkingDay_(d, holidays)) continue;
+    n += 1;
+    if (d === first && firstHalf) n -= 0.5;
+    else if (d === last && lastHalf) n -= 0.5;
+  }
+  return n;
+}
+function leaveReturnDate_(last, holidays) {
+  let d = tsAddDays_(last, 1);
+  while (!leaveIsWorkingDay_(d, holidays)) d = tsAddDays_(d, 1);
+  return d;
+}
+function leaveDateText_(v) { return v instanceof Date ? Utilities.formatDate(v, tz_(), 'yyyy-MM-dd') : String(v || '').slice(0, 10); }
+
+function leaveOut_(r) {
+  return { id: r.LeaveID, person: r.UserEmail, name: r.UserName, type: r.LeaveType, first: leaveDateText_(r.FirstDay), last: leaveDateText_(r.LastDay),
+    firstHalf: toBool_(r.FirstDayHalf), lastHalf: toBool_(r.LastDayHalf), days: Number(r.WorkingDays || 0), returnDate: leaveDateText_(r.ReturnDate),
+    note: String(r.Note || ''), pastDated: toBool_(r.PastDated), status: String(r.Status || ''), decidedBy: String(r.DecidedBy || ''),
+    decidedAt: r.DecidedAt ? new Date(r.DecidedAt).toISOString() : '', approverNote: String(r.ApproverNote || ''),
+    appliedAt: r.AppliedAt ? new Date(r.AppliedAt).toISOString() : '' };
+}
+
+function leaveEmail_(subject, rows, lines) {
+  try {
+    const to = parseEmailList_(setting_('LeaveEmails')).filter(x => EXPORT_EMAIL_RE.test(x));
+    if (!to.length) return false;
+    const headers = SCHEMA.LeaveRequests;
+    MailApp.sendEmail({ to: to.join(','), subject: (environment_() === 'TEST' ? '[TEST] ' : '') + subject, body: lines.join('\n'),
+      attachments: [Utilities.newBlob(toCsv_(headers, rows.map(r => headers.map(h => (r[h] instanceof Date ? r[h].toISOString() : r[h])))), 'text/csv', 'leave_request.csv')],
+      name: 'Nelson Lakes Hops app' });
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
+function leaveRequest_(user, r) {
+  const id = String(r.requestId || '');
+  if (!/^[A-Za-z0-9_-]{6,64}$/.test(id)) throw new Error('Invalid request id');
+  const types = tsLines_('TimesheetLeaveTypes');
+  const type = String(r.type || '').trim();
+  if (types.indexOf(type) === -1) throw new Error('Choose a leave type from the list.');
+  const first = String(r.first || ''), last = String(r.last || '');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(first) || !/^\d{4}-\d{2}-\d{2}$/.test(last)) throw new Error('Choose the first and last day.');
+  if (last < first) throw new Error('The last day cannot be before the first day.');
+  if (tsDayNumber_(last) - tsDayNumber_(first) > 366) throw new Error('A leave request can cover up to a year.');
+  const holidays = leaveHolidays_();
+  const firstHalf = r.firstHalf === true, lastHalf = r.lastHalf === true && last !== first;
+  if (first === last && firstHalf && r.lastHalf === true) { /* one day: a single half day */ }
+  let days = leaveWorkingDays_(first, last, firstHalf, lastHalf, holidays);
+  if (r.days !== undefined && r.days !== null && r.days !== '' && Number(r.days) !== days) {
+    const d = Number(r.days);
+    const span = tsDayNumber_(last) - tsDayNumber_(first) + 1;
+    if (!(d >= 0.5 && d <= span && d * 2 === Math.floor(d * 2))) throw new Error('Working days must be in half days, and fit between the first and last day.');
+    days = d;
+  }
+  if (days <= 0) throw new Error('No working days in that period. Choose different days.');
+  const note = String(r.note || '').trim().slice(0, 500);
+  const today = Utilities.formatDate(new Date(), tz_(), 'yyyy-MM-dd');
+  ensureSheet_(ssFor_('LeaveRequests'), 'LeaveRequests', SCHEMA.LeaveRequests);
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    const dup = readTable_('LeaveRequests').filter(x => String(x.LeaveID) === id)[0];
+    if (dup) return { request: leaveOut_(dup), duplicate: true };
+    const now = new Date();
+    const rec = { LeaveID: id, UserEmail: user.UserEmail, UserName: displayName_(user), AppliedAt: now, LeaveType: type, FirstDay: first, LastDay: last,
+      FirstDayHalf: firstHalf, LastDayHalf: lastHalf, WorkingDays: days, ReturnDate: leaveReturnDate_(last, holidays), Note: note,
+      PastDated: first < today, Status: 'Pending', DecidedBy: '', DecidedAt: '', ApproverNote: '', UpdatedAt: now };
+    appendRows_('LeaveRequests', [rec], ssFor_('LeaveRequests'));
+    leaveEmail_('Leave request from ' + rec.UserName, [rec], ['Leave request from ' + rec.UserName, '', 'Type: ' + type,
+      'From: ' + first + (firstHalf ? ' (half day)' : ''), 'To: ' + last + (lastHalf ? ' (half day)' : ''), 'Working days: ' + days,
+      'Return to work: ' + rec.ReturnDate, rec.PastDated ? 'Dates already past: recorded after the fact.' : '', note ? 'Note: ' + note : '',
+      '', 'It is waiting for the Owner to approve or decline in the app.']);
+    return { request: leaveOut_(rec) };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/** People see their own last 12 months; the Owner can see everyone's (scope "all") or just those waiting (scope "pending"). */
+function leaveList_(user, body) {
+  const scope = String(body.scope || 'mine');
+  const since = tsAddDays_(Utilities.formatDate(new Date(), tz_(), 'yyyy-MM-dd'), -366);
+  let rows = readTable_('LeaveRequests').filter(r => leaveDateText_(r.LastDay) >= since);
+  if (scope === 'mine') {
+    const me = String(user.UserEmail).toLowerCase();
+    rows = rows.filter(r => String(r.UserEmail).toLowerCase() === me);
+  } else {
+    requireOwner_(user);
+    if (scope === 'pending') rows = rows.filter(r => r.Status === 'Pending');
+  }
+  rows.sort((a, b) => leaveDateText_(b.FirstDay).localeCompare(leaveDateText_(a.FirstDay)));
+  return { requests: rows.map(leaveOut_), owner: isOwner_(user) };
+}
+
+function leaveCancel_(user, body) {
+  const id = String(body.id || '');
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    const sh = ssFor_('LeaveRequests').getSheetByName('LeaveRequests');
+    const rows = readTable_('LeaveRequests');
+    const r = rows.filter(x => String(x.LeaveID) === id)[0];
+    if (!r || String(r.UserEmail).toLowerCase() !== String(user.UserEmail).toLowerCase()) throw new Error('That request was not found.');
+    if (r.Status !== 'Pending' && r.Status !== 'Approved') throw new Error('This request is already ' + String(r.Status).toLowerCase() + '.');
+    const wasApproved = r.Status === 'Approved';
+    r.Status = 'Cancelled'; r.UpdatedAt = new Date();
+    leaveWriteRow_(sh, r);
+    if (wasApproved) leaveEmail_('Approved leave withdrawn by ' + r.UserName, [r], [r.UserName + ' has withdrawn approved leave.', '',
+      'Type: ' + r.LeaveType, 'From: ' + leaveDateText_(r.FirstDay), 'To: ' + leaveDateText_(r.LastDay), 'Working days: ' + r.WorkingDays]);
+    return { request: leaveOut_(r) };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function leaveDecide_(user, body) {
+  requireOwner_(user);
+  const decision = String(body.decision || '');
+  if (['approve', 'decline'].indexOf(decision) === -1) throw new Error('Choose approve or decline.');
+  const note = String(body.note || '').trim().slice(0, 500);
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    const sh = ssFor_('LeaveRequests').getSheetByName('LeaveRequests');
+    const r = readTable_('LeaveRequests').filter(x => String(x.LeaveID) === String(body.id || ''))[0];
+    if (!r) throw new Error('That request was not found.');
+    if (r.Status !== 'Pending') throw new Error('This request has already been ' + String(r.Status).toLowerCase() + '.');
+    r.Status = decision === 'approve' ? 'Approved' : 'Declined';
+    r.DecidedBy = displayName_(user); r.DecidedAt = new Date(); r.ApproverNote = note; r.UpdatedAt = new Date();
+    leaveWriteRow_(sh, r);
+    return { request: leaveOut_(r) };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/** Writes one request back over its own row (matched on LeaveID). */
+function leaveWriteRow_(sh, rec) {
+  const headers = headersOf_(sh);
+  const idCol = headers.indexOf('LeaveID');
+  const values = sh.getRange(2, 1, Math.max(sh.getLastRow() - 1, 1), headers.length).getValues();
+  const i = values.findIndex(r => String(r[idCol]) === String(rec.LeaveID));
+  if (i === -1) throw new Error('That request was not found.');
+  sh.getRange(i + 2, 1, 1, headers.length).setValues([headers.map(h => (h in rec ? rec[h] : ''))]);
 }
