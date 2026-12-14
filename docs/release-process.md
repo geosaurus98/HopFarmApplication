@@ -218,3 +218,22 @@ total break, worked and allocated hours, the tasks written out
 edited / late-entry flags. The other three are the raw tables for anyone who wants to join
 them. People appear by **name** in every address, never by email (the name is the person's
 current name in Users). Sorted by name, then date. Add `&from=` and `&to=` to limit the days.
+
+**Excel query to paste (Data → Get Data → From Other Sources → Blank Query → Advanced Editor).**
+It has no saved column types, so it keeps working if a column is added or renamed. If an older
+query fails with "The column 'UserEmail' wasn't found" (the feed now shows `Name`), delete it and
+use this instead.
+
+```
+let
+    Source = Csv.Document(Web.Contents("PASTE-ADDRESS-HERE"), [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),
+    Headers = Table.PromoteHeaders(Source, [PromoteAllScalars = true])
+in
+    Headers
+```
+
+For Payroll with real dates and numbers, add this step after `Headers` and end with `Typed`:
+
+```
+    Typed = Table.TransformColumnTypes(Headers, {{"WorkDate", type date}, {"WorkedHours", type number}, {"AllocatedHours", type number}, {"LeaveDays", type number}, {"TotalBreakMin", type number}}, "en-NZ")
+```
