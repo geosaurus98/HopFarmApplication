@@ -1222,7 +1222,7 @@ test('Accident page 2: admins review, close needs everything done, reopen, 4-wee
 
 test('Near-miss: admins mark it reviewed', () => {
   const g = createSeededGas({ split: true });
-  g.post({ action: 'hsReport', ...COL, report: { type: 'near-miss', reportId: 'nm-rev', eventDate: new Date().toISOString(), location: 'Yard', what: 'Almost hit', action: 'Nothing needed' } });
+  g.post({ action: 'hsReport', ...COL, report: { type: 'near-miss', reportId: 'nm-rev', eventDate: new Date().toISOString(), location: 'Yard', immediateAction: 'Use caution and report', kinds: ['Unsafe act'], what: 'Almost hit', prevented: 'Moved it' } });
   const find = () => g.post({ action: 'hsList', ...ADMIN }).reports.find((x) => x.id === 'nm-rev');
   assert.equal(find().status, 'Reported');
   assert.equal(g.post({ action: 'hsMarkReviewed', ...COL, reportId: 'nm-rev' }).ok, false);
