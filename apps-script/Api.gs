@@ -1602,7 +1602,10 @@ function leaveRequest_(user, r) {
   const lock = LockService.getScriptLock();
   lock.waitLock(30000);
   try {
-    const dup = readTable_('LeaveRequests').filter(x => String(x.LeaveID) === id)[0];
+    const mineNow = String(user.UserEmail).toLowerCase();
+    const dup = readTable_('LeaveRequests').filter(x => String(x.LeaveID) === id
+      || (String(x.UserEmail).toLowerCase() === mineNow && x.LeaveType === type && leaveDateText_(x.FirstDay) === first && leaveDateText_(x.LastDay) === last
+        && (x.Status === 'Pending' || x.Status === 'Approved') && toBool_(x.FirstDayHalf) === firstHalf && toBool_(x.LastDayHalf) === lastHalf))[0];
     if (dup) return { request: leaveOut_(dup), duplicate: true };
     const now = new Date();
     const rec = { LeaveID: id, UserEmail: user.UserEmail, UserName: displayName_(user), AppliedAt: now, LeaveType: type, FirstDay: first, LastDay: last,

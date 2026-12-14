@@ -4,7 +4,7 @@
 import * as db from './db.js';
 import * as L from './logic.js';
 import { api, OfflineError } from './sync.js';
-import { h, mount, toast, field } from './ui.js';
+import { h, mount, toast, field, guarded } from './ui.js';
 import { viewPolicyList, viewPolicy, viewPolicyReads, unreadCount, refreshUnread } from './policies.js';
 import { viewHazardRegister, viewVisitorRegister } from './register.js';
 import { viewFortnight, viewDay } from './timesheets.js';
@@ -153,7 +153,8 @@ function viewVisitorSignIn() {
   const accept = h('input', { id: 'visitorAccept', type: 'checkbox', class: 'checkbox' });
   const msg = h('p', { class: 'error', role: 'alert' });
   const btn = h('button', { class: 'btn primary big', type: 'submit' }, 'Sign in');
-  async function submit(e) {
+  const submit = guarded(submitNow);
+  async function submitNow(e) {
     e.preventDefault();
     msg.textContent = '';
     if (name.value.trim().split(/\s+/).length < 2) { msg.textContent = 'Enter your first and last name.'; return; }

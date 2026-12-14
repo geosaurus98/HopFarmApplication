@@ -3,7 +3,7 @@
 import * as db from './db.js';
 import * as L from './logic.js';
 import { api, OfflineError, AuthError } from './sync.js';
-import { h, mount, toast, field } from './ui.js';
+import { h, mount, toast, field, guarded } from './ui.js';
 
 let ctx;
 export function initTimesheets(context) { ctx = context; }
@@ -226,7 +226,8 @@ export async function viewDay(date) {
   const comment = h('textarea', { id: 'tsComment', rows: 2, maxlength: 500, placeholder: 'For example: public holiday worked' }, state.comment);
   comment.addEventListener('input', () => { state.comment = comment.value; });
 
-  async function save() {
+  const save = guarded(saveNow);
+  async function saveNow() {
     msg.textContent = '';
     const day = { date, leaveType: state.leaveType, leaveDays: state.leaveType ? state.leaveDays : 0, comment: state.comment.trim(),
       shifts: shifts.filter((s) => s.start || s.finish), tasks: tasks.filter((t) => t.task || t.block || t.hours) };

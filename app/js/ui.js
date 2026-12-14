@@ -38,6 +38,16 @@ export function mount(root, ...children) {
   append(root, children);
 }
 
+/** Wraps a button or form handler so a quick second tap is ignored while the first is still running. */
+export function guarded(fn) {
+  let busy = false;
+  return async (...args) => {
+    if (busy) return undefined;
+    busy = true;
+    try { return await fn(...args); } finally { busy = false; }
+  };
+}
+
 let toastTimer;
 export function toast(message, kind = 'ok') {
   const el = document.getElementById('toast');

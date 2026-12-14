@@ -3,7 +3,7 @@
 import * as db from './db.js';
 import * as L from './logic.js';
 import { api, OfflineError, AuthError } from './sync.js';
-import { h, mount, toast, field } from './ui.js';
+import { h, mount, toast, field, guarded } from './ui.js';
 
 let ctx;
 export function initHs(context) { ctx = context; }
@@ -166,7 +166,8 @@ export async function viewHsForm(path) {
       consequence: picked(cons, 'consequence')[0] || '', controls: controls.value });
   }
 
-  async function submit(e) {
+  const submit = guarded(submitNow);
+  async function submitNow(e) {
     e.preventDefault();
     msg.textContent = '';
     const report = { type, reportId: L.uuid(), eventDate: new Date(when.value || Date.now()).toISOString(),

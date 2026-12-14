@@ -1400,3 +1400,17 @@ test('Needs Attention lists late timesheet entries and leave waiting too long', 
   assert.equal(issues.length, 1);
   assert.match(issues[0].issue, /waiting for approval for 9 days/);
 });
+
+test('Leave: the same request sent twice (a double tap, or two tablets) is kept once', () => {
+  const g = createSeededGas({ split: true });
+  const base = { type: 'Annual Leave', first: '2027-03-01', last: '2027-03-03' };
+  assert.equal(g.post({ action: 'leaveRequest', ...COL, request: { requestId: 'leave-tap-0001', ...base } }).duplicate, undefined);
+  const again = g.post({ action: 'leaveRequest', ...COL, request: { requestId: 'leave-tap-0002', ...base } });
+  assert.equal(again.ok, true);
+  assert.equal(again.duplicate, true);
+  assert.equal(g.table('LeaveRequests', g.setup).length, 1);
+  assert.equal(g.mail.sent.length, 1);
+  // Different dates are a different request.
+  g.post({ action: 'leaveRequest', ...COL, request: { requestId: 'leave-tap-0003', ...base, last: '2027-03-04' } });
+  assert.equal(g.table('LeaveRequests', g.setup).length, 2);
+});

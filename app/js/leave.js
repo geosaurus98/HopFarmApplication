@@ -3,7 +3,7 @@
 import * as db from './db.js';
 import * as L from './logic.js';
 import { api, OfflineError, AuthError } from './sync.js';
-import { h, mount, toast, field, confirmDialog } from './ui.js';
+import { h, mount, toast, field, confirmDialog, guarded } from './ui.js';
 import { loadConfig, dayLabel } from './timesheets.js';
 
 let ctx;
@@ -163,7 +163,8 @@ export async function viewLeaveForm() {
   first.addEventListener('change', () => { if (!last.value || last.value < first.value) last.value = first.value; update(); });
   days.addEventListener('input', () => { touchedDays = true; update(); });
 
-  async function submit() {
+  const submit = guarded(submitNow);
+  async function submitNow() {
     msg.textContent = '';
     update();
     if (!typeSel.value) { msg.textContent = 'Choose the type of leave.'; return; }
