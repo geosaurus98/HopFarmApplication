@@ -203,6 +203,7 @@ const BENEFICIAL_FIELDS = ['LadybirdStethorusCount', 'LadybirdOtherCount', 'Lace
 
 const HIGH_COUNT_THRESHOLD = 100;   // per-leaf count that is flagged for review
 const LATE_TIMESHEET_DAYS = 30;   // a late timesheet entry stays on Needs Attention this long
+const HS_OPEN_WEEKS = 4;         // an accident report open longer than this goes on Needs Attention
 const LEAVE_WAITING_DAYS = 7;     // leave still Pending after this many days is flagged
 const STALE_ANALYSIS_DAYS = 7;      // "In Progress" longer than this is flagged
 const AWAITING_ALERT_DAYS = 3;      // waiting for analysis longer than this is flagged
@@ -886,6 +887,12 @@ function dataQualityList_() {
     const days = Math.floor((now - new Date(r.AppliedAt)) / 86400000);
     if (days > LEAVE_WAITING_DAYS) add('WARN', 'LeaveRequests', r.LeaveID, (r.UserName || r.UserEmail) + ' · leave ' + dayText(r.FirstDay) + ' to ' + dayText(r.LastDay),
       'Leave request waiting for approval for ' + days + ' days');
+  });
+  readTable_('HsReports').forEach(r => {
+    if (r.ReportType !== 'accident' || r.Status === 'Closed') return;
+    const days = Math.floor((now - new Date(r.ReportedAt)) / 86400000);
+    if (days > HS_OPEN_WEEKS * 7) add('WARN', 'HsReports', r.ReportID, r.ReportNumber + ' · accident report',
+      'Still open after ' + Math.floor(days / 7) + ' weeks. It goes to the General Manager (complete page 2 and close it).');
   });
 
   const order = { ERROR: 0, WARN: 1, INFO: 2 };

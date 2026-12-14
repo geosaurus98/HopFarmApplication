@@ -61,6 +61,7 @@ function doPost(e) {
       case 'attention': return json_({ ok: true, issues: requireAdmin_(user) && dataQualityList_(), backup: backupStatus_() });
       case 'hsConfig': return json_({ ok: true, allowAnonymous: settingBool_('AllowAnonymousReports') });
       case 'hsReport': return json_(Object.assign({ ok: true }, hsReport_(user, body.report || {})));
+      case 'hsAccidentReview': return json_(Object.assign({ ok: true }, hsAccidentReview_(user, body)));
       case 'hsReviewHazard': return json_(Object.assign({ ok: true }, hsReviewHazard_(user, body)));
       case 'policyRead': return json_(Object.assign({ ok: true }, policyRead_(user, body)));
       case 'policyReads': return json_({ ok: true, policies: policyReadsSummary_(user) });
@@ -530,6 +531,61 @@ function hsReviewHazard_(user, body) {
     d.hazardId = id; d.reviewedBy = by;
     rep.Details = JSON.stringify(d); reports.touch(rep); reports.flush();
     return { status: 'On register', hazardId: id };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/**
+ * Accident report page 2 (supervisor / H&S / general manager): an Admin or Owner records the review, the
+ * corrective actions and the sign-off. Saving moves the report to "In review"; closing needs every action
+ * done and the questions answered; closed reports can be reopened.
+ */
+function hsAccidentReview_(user, body) {
+  requireAdmin_(user);
+  const yn = (v, label) => { const t = String(v || ''); if (t !== 'Yes' && t !== 'No') throw new Error(label); return t; };
+  const date = v => { const t = String(v || ''); return /^\d{4}-\d{2}-\d{2}$/.test(t) ? t : ''; };
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    const reports = openTable_('HsReports');
+    const rep = reports.get(String(body.reportId || ''));
+    if (!rep || rep.ReportType !== 'accident') throw new Error('That accident report was not found.');
+    const d = JSON.parse(rep.Details || '{}');
+    const by = displayName_(user), today = isoDate_(new Date());
+    if (body.reopen) {
+      if (rep.Status !== 'Closed') throw new Error('This report is not closed.');
+      rep.Status = 'In review';
+      d.review = Object.assign(d.review || {}, { reopenedBy: by, reopenedOn: today });
+      rep.Details = JSON.stringify(d); reports.touch(rep); reports.flush();
+      return { status: rep.Status, review: d.review };
+    }
+    if (rep.Status === 'Closed') throw new Error('This report is closed. Reopen it to change it.');
+    const actions = (Array.isArray(body.actions) ? body.actions : []).slice(0, 15).map(a => ({
+      action: hsText_(a && a.action, 500, '', false), person: hsText_(a && a.person, 100, '', false),
+      due: date(a && a.due), done: date(a && a.done) })).filter(a => a.action || a.person || a.due || a.done);
+    const review = {
+      newRisk: ['Yes', 'No'].indexOf(String(body.newRisk)) !== -1 ? String(body.newRisk) : '',
+      investigation: ['Yes', 'No'].indexOf(String(body.investigation)) !== -1 ? String(body.investigation) : '',
+      notifiable: ['Yes', 'No'].indexOf(String(body.notifiable)) !== -1 ? String(body.notifiable) : '',
+      preventActions: hsText_(body.preventActions, 2000, '', false), actions: actions,
+      gmComments: hsText_(body.gmComments, 2000, '', false), hsComments: hsText_(body.hsComments, 2000, '', false),
+      signedPosition: hsText_(body.signedPosition, 100, '', false), updatedBy: by, updatedOn: today };
+    if (body.close) {
+      yn(review.newRisk, 'Answer: has a new significant risk been identified?');
+      yn(review.investigation, 'Answer: is a formal investigation needed?');
+      yn(review.notifiable, 'Answer: is it notifiable to WorkSafe?');
+      if (actions.some(a => a.action && !a.person)) throw new Error('Every corrective action needs a responsible person.');
+      if (actions.some(a => a.action && !a.done)) throw new Error('Every corrective action must be marked complete (with its completion date) before the report can be closed.');
+      if (!review.signedPosition) throw new Error('Enter your position to sign off.');
+      review.signedBy = by; review.signedOn = today;
+      rep.Status = 'Closed';
+    } else if (rep.Status === 'Open') {
+      rep.Status = 'In review';
+    }
+    d.review = review;
+    rep.Details = JSON.stringify(d); reports.touch(rep); reports.flush();
+    return { status: rep.Status, review: review };
   } finally {
     lock.releaseLock();
   }

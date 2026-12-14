@@ -296,6 +296,14 @@ export async function viewHsReport(id) {
     rows.push(line('Hazard', d.description), line('What could go wrong', d.whatCouldGoWrong), line('Likelihood', d.likelihood),
       line('Consequence', d.consequence), line('Risk rating', `${d.rating} (${d.colour})`), line('Control measures', d.controls));
   }
+  if (r.type === 'accident' && d.review) {
+    const v = d.review;
+    rows.push(line('PAGE 2 · New significant risk identified', v.newRisk), line('Formal investigation needed', v.investigation), line('Notifiable to WorkSafe', v.notifiable),
+      line('Actions to prevent it happening again', v.preventActions),
+      line('Corrective actions', (v.actions || []).map((a) => `${a.action} — ${a.person || 'no one'}; due ${a.due || '—'}; ${a.done ? `done ${a.done}` : 'not done'}`)),
+      line('General manager comments', v.gmComments), line('Health and Safety comments', v.hsComments),
+      line('Signed off', v.signedBy ? `${v.signedBy}, ${v.signedPosition}, ${v.signedOn}` : 'Not yet signed off'));
+  }
   const flags = [d.late ? 'Late report: made more than 24 hours after the event.' : '', d.majorInjury ? 'Major injury: a formal investigation is required.' : ''].filter(Boolean);
   mount(ctx.main(),
     h('div', { class: 'card print-sheet', id: 'hsPrint' },
@@ -305,7 +313,72 @@ export async function viewHsReport(id) {
       r.type === 'accident' && d.bodyMarks && d.bodyMarks.length ? h('div', { class: 'body-pair' },
         ['front', 'back'].map((v) => h('figure', {}, bodyDiagram(v, d.bodyMarks.filter((m) => m.view === v), null), h('figcaption', {}, v[0].toUpperCase() + v.slice(1))))) : null,
       h('div', { class: 'row end no-print' }, h('button', { class: 'btn primary', id: 'hsPrintBtn', onclick: () => window.print() }, 'Print')),
-      r.type === 'hazard' && r.status === 'Waiting for approval' ? reviewPanel(r) : null));
+      r.type === 'hazard' && r.status === 'Waiting for approval' ? reviewPanel(r) : null,
+      r.type === 'accident' ? accidentPage2(r) : null));
+}
+
+/** Accident page 2: the supervisor, H&S or general manager (an Admin or Owner) records the review and signs off. */
+function accidentPage2(r) {
+  const d = r.details; const v = d.review || {};
+  const closed = r.status === 'Closed';
+  const yesNo = (name, id, value) => {
+    const el = radios(name, [['Yes'], ['No']], id);
+    const pick = el.querySelector(`input[value="${value}"]`); if (pick) pick.checked = true;
+    if (closed) el.querySelectorAll('input').forEach((i) => { i.disabled = true; });
+    return el;
+  };
+  const investigation = yesNo('investigation', 'p2Investigation', v.investigation || (d.majorInjury ? 'Yes' : ''));
+  const newRisk = yesNo('newRisk', 'p2NewRisk', v.newRisk);
+  const notifiable = yesNo('notifiable', 'p2Notifiable', v.notifiable);
+  const area = (id, value, rows = 3) => h('textarea', { id, rows, disabled: closed }, value || '');
+  const prevent = area('p2Prevent', v.preventActions);
+  const gm = area('p2Gm', v.gmComments, 2);
+  const hsc = area('p2Hs', v.hsComments, 2);
+  const position = h('input', { id: 'p2Position', type: 'text', placeholder: 'e.g. General Manager', value: v.signedPosition || '', disabled: closed });
+  const body = h('tbody', {});
+  const addRow = (a = {}) => {
+    const mk = (cls, type, val, ph) => h('input', { class: cls, type, value: val || '', placeholder: ph || '', disabled: closed });
+    body.append(h('tr', {}, h('td', {}, mk('p2-action', 'text', a.action, 'Action')), h('td', {}, mk('p2-person', 'text', a.person, 'Who')),
+      h('td', {}, mk('p2-due', 'date', a.due)), h('td', {}, mk('p2-done', 'date', a.done))));
+  };
+  (v.actions && v.actions.length ? v.actions : [{}, {}]).forEach(addRow);
+  const msg = h('p', { class: 'error', role: 'alert', id: 'p2Msg' });
+  const collect = (close) => ({
+    reportId: r.id, close, newRisk: picked(newRisk, 'newRisk')[0] || '', investigation: picked(investigation, 'investigation')[0] || '',
+    notifiable: picked(notifiable, 'notifiable')[0] || '', preventActions: prevent.value, gmComments: gm.value, hsComments: hsc.value, signedPosition: position.value,
+    actions: [...body.querySelectorAll('tr')].map((tr) => ({ action: tr.querySelector('.p2-action').value, person: tr.querySelector('.p2-person').value,
+      due: tr.querySelector('.p2-due').value, done: tr.querySelector('.p2-done').value })),
+  });
+  async function send(payload, okText) {
+    msg.textContent = '';
+    try {
+      await api('hsAccidentReview', payload);
+      listCache = [];
+      toast(okText, 'saved');
+      await viewHsReport(r.id);
+    } catch (e) { msg.textContent = e instanceof OfflineError ? 'You need internet to do this.' : e.message; }
+  }
+  return h('section', { class: 'no-print review-panel', id: 'accidentPage2' },
+    h('h2', {}, 'Page 2: review and sign-off'),
+    h('p', { class: 'muted small' }, 'For the supervisor, H&S or general manager.'),
+    d.majorInjury ? h('p', { class: 'warning' }, 'Major injury: a formal investigation is required.') : null,
+    field('Has a new significant risk been identified?', newRisk, { hint: 'If yes: a formal investigation, a Risk Identification Form with controls, and add it to the Hazard Register.' }),
+    field('Formal investigation needed?', investigation),
+    field('Notifiable to WorkSafe?', notifiable, { hint: 'A fatality: call WorkSafe straight away. Otherwise notify on their website.' }),
+    field('Actions required to prevent it happening again', prevent),
+    h('h3', {}, 'Corrective actions'),
+    h('div', { class: 'table-wrap' }, h('table', { class: 'p2-table' },
+      h('thead', {}, h('tr', {}, ['Action', 'Responsible person', 'Complete by', 'Done on'].map((t) => h('th', {}, t)))), body)),
+    closed ? null : h('button', { class: 'btn secondary', type: 'button', id: 'p2AddRow', onclick: () => addRow() }, '+ Add action'),
+    field('General manager comments', gm), field('Health and Safety comments', hsc),
+    field('Your position (to sign off)', position),
+    closed ? h('p', { class: 'muted' }, `Signed off by ${v.signedBy}, ${v.signedPosition}, ${v.signedOn}. This report is closed.`) : null,
+    msg,
+    h('div', { class: 'row end' },
+      closed
+        ? h('button', { class: 'btn secondary', type: 'button', id: 'p2Reopen', onclick: () => send({ reportId: r.id, reopen: true }, 'Report reopened.') }, 'Reopen report')
+        : [h('button', { class: 'btn secondary', type: 'button', id: 'p2Save', onclick: () => send(collect(false), 'Page 2 saved.') }, 'Save'),
+          h('button', { class: 'btn primary', type: 'button', id: 'p2Close', onclick: () => send(collect(true), 'Report closed and signed off.') }, 'Sign off and close')]));
 }
 
 /** Admin or owner: approve a reported hazard onto the register (with the controlled rating) or decline it. */

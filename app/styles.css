@@ -602,3 +602,7 @@ th.divide, td.divide { border-left: 2px solid var(--muted); }
 .dist-bar { width: 100%; background: var(--green-dark); border-radius: 4px 4px 0 0; min-height: 0; }
 .dist-n { font-weight: 800; font-size: .95rem; }
 .dist-l { font-size: .8rem; color: var(--muted); font-weight: 700; }
+
+/* Accident page 2 */
+.p2-table input { width: 100%; min-width: 7rem; }
+.p2-table td { padding: .25rem; }

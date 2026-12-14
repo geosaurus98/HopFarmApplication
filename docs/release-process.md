@@ -286,3 +286,9 @@ They count in the badge on the Needs Attention tile like other warnings.
 
 - Server: paste the new `Api.gs`; publish a new version of the same deployment. No new tabs. H&S emails with a body diagram now include a picture of the person (front and back) with red dots.
 - App: sample results have boxes for leaves with PP, leaves with beneficials and the most 2SM on one leaf, plus a 2SM distribution chart; progress never shows above 100%; a vertical line separates pest and predator columns in the leaf table; Time Sheets and H&S forms open instantly from the saved settings.
+
+## 1.25.0 (test site)
+
+- Server: paste the new `Setup.gs` and `Api.gs`; publish a new version of the same deployment. No new tabs or settings (page 2 is stored with the report).
+- Accident page 2: an Admin or Owner opens the report in H&S Reports and completes the review (new risk, formal investigation, WorkSafe, actions to prevent it, corrective actions table, GM and H&S comments) and signs off. Save moves the report to **In review**; **Sign off and close** needs the three questions answered, every action with a person and a done date, and a position. Closed reports can be reopened. A major injury pre-ticks "formal investigation". Page 2 shows on the print view.
+- Needs Attention: an accident report still open after 4 weeks.

@@ -1191,6 +1191,35 @@ test('Hazard Register: seeded with the 36 hazards, readable by users and visitor
   assert.equal(g.post({ action: 'hazards', ...COL }).hazards.length, 37);
 });
 
+test('Accident page 2: admins review, close needs everything done, reopen, 4-week attention line', () => {
+  const g = createSeededGas({ split: true });
+  g.post({ action: 'hsReport', ...COL, report: { type: 'accident', reportId: 'acc-p2', eventDate: new Date(Date.now() - 3600000).toISOString(), location: 'Shed', site: 'Main farm',
+    people: 'Sam', who: 'Employee', what: 'Cut', severity: 'Major injury', treatment: 'First aid', treatmentDetails: 'x', treatedBy: 'Bea' } });
+  assert.equal(g.post({ action: 'hsAccidentReview', ...COL, reportId: 'acc-p2' }).ok, false, 'users cannot');
+  let r = g.post({ action: 'hsAccidentReview', ...ADMIN, reportId: 'acc-p2', newRisk: 'No', investigation: 'Yes', notifiable: 'No',
+    actions: [{ action: 'Fit guard', person: 'Cole', due: '2026-12-20', done: '' }], gmComments: 'Noted' });
+  assert.equal(r.ok, true, r.error);
+  assert.equal(r.status, 'In review');
+  assert.match(g.post({ action: 'hsAccidentReview', ...ADMIN, reportId: 'acc-p2', close: true, newRisk: 'No', investigation: 'Yes', notifiable: 'No',
+    actions: [{ action: 'Fit guard', person: 'Cole', due: '2026-12-20', done: '' }], signedPosition: 'GM' }).error, /marked complete/);
+  assert.match(g.post({ action: 'hsAccidentReview', ...ADMIN, reportId: 'acc-p2', close: true, newRisk: 'No', investigation: '', notifiable: 'No', actions: [], signedPosition: 'GM' }).error, /formal investigation/);
+  r = g.post({ action: 'hsAccidentReview', ...ADMIN, reportId: 'acc-p2', close: true, newRisk: 'No', investigation: 'Yes', notifiable: 'No',
+    actions: [{ action: 'Fit guard', person: 'Cole', due: '2026-12-20', done: '2026-12-18' }], signedPosition: 'General Manager' });
+  assert.equal(r.status, 'Closed');
+  assert.equal(r.review.signedPosition, 'General Manager');
+  assert.equal(g.post({ action: 'hsAccidentReview', ...ADMIN, reportId: 'acc-p2', newRisk: 'No' }).ok, false, 'closed reports are locked');
+  assert.equal(g.post({ action: 'hsAccidentReview', ...ADMIN, reportId: 'acc-p2', reopen: true }).status, 'In review');
+  const listed = g.post({ action: 'hsList', ...ADMIN }).reports.find((x) => x.id === 'acc-p2');
+  assert.equal(listed.details.review.investigation, 'Yes');
+  // Open for over four weeks: Needs Attention.
+  g.post({ action: 'hsReport', ...COL, report: { type: 'accident', reportId: 'acc-old', eventDate: new Date().toISOString(), location: 'Yard', site: 'Main farm',
+    people: 'Al', who: 'Employee', what: 'Slip', severity: 'First aid', treatment: 'First aid', treatmentDetails: 'x', treatedBy: 'Bea' } });
+  const hs = g.setup.sheets.HsReports.data; const col = hs[0].indexOf('ReportedAt');
+  hs.slice(1).forEach((r) => { if (r[hs[0].indexOf('ReportID')] === 'acc-old') r[col] = new Date(Date.now() - 35 * 86400000); });
+  const issues = g.post({ action: 'attention', ...ADMIN }).issues || [];
+  assert.ok(issues.some((i) => /AC-\d+ · accident report/.test(i.record) && /5 weeks/.test(i.issue)), JSON.stringify(issues.map((i) => i.issue)));
+});
+
 test('Policies: seeded with the 14, read records per version, visitors see two, admins see who has read', () => {
   const g = createSeededGas({ split: true });
   g.gs.setupHopFarmWorkbook();
