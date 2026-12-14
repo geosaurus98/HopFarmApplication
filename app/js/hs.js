@@ -272,7 +272,7 @@ export async function viewHsReports() {
     r.details.late ? h('span', { class: 'pill late' }, 'Late report') : null,
     h('div', { class: 'muted small' }, `${TYPE_LABEL[r.type] || r.type} · ${when(r.eventDate)} · ${r.reportedBy}`),
     h('div', {}, r.summary));
-  const groupOf = (r) => (r.status === 'Open' || r.status === 'Waiting for approval' ? 'open' : r.status === 'In review' ? 'progress' : 'closed');
+  const groupOf = (r) => (r.status === 'Reported' ? 'new' : r.status === 'Open' || r.status === 'Waiting for approval' ? 'open' : r.status === 'In review' ? 'progress' : 'closed');
   const section = (key, title, cls, collapsed) => {
     const items = listCache.filter((r) => groupOf(r) === key);
     const head = h('span', { class: `pill ${cls}` }, `${title} (${items.length})`);
@@ -281,12 +281,12 @@ export async function viewHsReports() {
       ? h('details', { class: 'report-group', id: `hsGroup-${key}` }, h('summary', {}, head), body)
       : h('section', { class: 'report-group', id: `hsGroup-${key}` }, h('h2', { class: 'report-group-head' }, head), body);
   };
-  list.replaceChildren(section('open', '● Open: still to be completed', 'awaiting'), section('progress', '◐ In progress: being reviewed', 'progress'),
+  list.replaceChildren(section('new', '★ New: just reported, not yet looked at', 'fresh'), section('open', '● Open: still to be completed', 'awaiting'), section('progress', '◐ In progress: being reviewed', 'progress'),
     section('closed', '✓ Closed', 'complete', true));
 }
 
 /** Coloured status: amber = still to be completed, blue = being reviewed, green = done. */
-const STATUS_LOOK = { Open: ['awaiting', '● '], 'In review': ['progress', '◐ '], Closed: ['complete', '✓ '], 'Waiting for approval': ['awaiting', '● '],
+const STATUS_LOOK = { Reported: ['fresh', '★ '], Reviewed: ['complete', '✓ '], Open: ['awaiting', '● '], 'In review': ['progress', '◐ '], Closed: ['complete', '✓ '], 'Waiting for approval': ['awaiting', '● '],
   'On register': ['complete', '✓ '], Declined: ['cancelled', ''] };
 const statusBadge = (status) => { const [cls, mark] = STATUS_LOOK[status] || ['', '']; return h('span', { class: `pill ${cls}`, 'data-status': status }, `${mark}${status}`); };
 
@@ -330,7 +330,19 @@ export async function viewHsReport(id) {
         ['front', 'back'].map((v) => h('figure', {}, bodyDiagram(v, d.bodyMarks.filter((m) => m.view === v), null), h('figcaption', {}, v[0].toUpperCase() + v.slice(1))))) : null,
       h('div', { class: 'row end no-print' }, h('button', { class: 'btn primary', id: 'hsPrintBtn', onclick: () => window.print() }, 'Print')),
       r.type === 'hazard' && r.status === 'Waiting for approval' ? reviewPanel(r) : null,
+      r.status === 'Reported' ? markReviewed(r) : null,
       r.type === 'accident' ? accidentPage2(r) : null));
+}
+
+/** Near-miss and observation: an admin marks it reviewed so it leaves the "New" section. */
+function markReviewed(r) {
+  const msg = h('p', { class: 'error', role: 'alert' });
+  return h('section', { class: 'no-print review-panel', id: 'markReviewed' },
+    h('h2', {}, 'Reviewed?'), h('p', { class: 'muted small' }, 'Mark it reviewed once someone has looked at it and dealt with it.'), msg,
+    h('div', { class: 'row end' }, h('button', { class: 'btn primary', type: 'button', id: 'markReviewedBtn', onclick: async () => {
+      try { await api('hsMarkReviewed', { reportId: r.id }); listCache = []; toast('Marked as reviewed.', 'saved'); ctx.go('#/hs/reports'); }
+      catch (e) { msg.textContent = e instanceof OfflineError ? 'You need internet to do this.' : e.message; }
+    } }, 'Mark as reviewed')));
 }
 
 /** Accident page 2: the supervisor, H&S or general manager (an Admin or Owner) records the review and signs off. */

@@ -61,6 +61,7 @@ function doPost(e) {
       case 'attention': return json_({ ok: true, issues: requireAdmin_(user) && dataQualityList_(), backup: backupStatus_() });
       case 'hsConfig': return json_({ ok: true, allowAnonymous: settingBool_('AllowAnonymousReports') });
       case 'hsReport': return json_(Object.assign({ ok: true }, hsReport_(user, body.report || {})));
+      case 'hsMarkReviewed': return json_(Object.assign({ ok: true }, hsMarkReviewed_(user, body)));
       case 'hsAccidentReview': return json_(Object.assign({ ok: true }, hsAccidentReview_(user, body)));
       case 'hsReviewHazard': return json_(Object.assign({ ok: true }, hsReviewHazard_(user, body)));
       case 'policyRead': return json_(Object.assign({ ok: true }, policyRead_(user, body)));
@@ -586,6 +587,26 @@ function hsAccidentReview_(user, body) {
     d.review = review;
     rep.Details = JSON.stringify(d); reports.touch(rep); reports.flush();
     return { status: rep.Status, review: review };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/** An Admin or Owner marks a near-miss or safety observation as reviewed, which moves it out of "Reported". */
+function hsMarkReviewed_(user, body) {
+  requireAdmin_(user);
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    const reports = openTable_('HsReports');
+    const rep = reports.get(String(body.reportId || ''));
+    if (!rep || (rep.ReportType !== 'near-miss' && rep.ReportType !== 'observation')) throw new Error('That report was not found.');
+    if (rep.Status !== 'Reported') return { status: rep.Status };
+    const d = JSON.parse(rep.Details || '{}');
+    d.reviewedBy = displayName_(user); d.reviewedOn = isoDate_(new Date());
+    rep.Status = 'Reviewed';
+    rep.Details = JSON.stringify(d); reports.touch(rep); reports.flush();
+    return { status: 'Reviewed' };
   } finally {
     lock.releaseLock();
   }

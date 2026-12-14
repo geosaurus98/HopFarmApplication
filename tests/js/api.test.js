@@ -1220,6 +1220,17 @@ test('Accident page 2: admins review, close needs everything done, reopen, 4-wee
   assert.ok(issues.some((i) => /AC-\d+ · accident report/.test(i.record) && /5 weeks/.test(i.issue)), JSON.stringify(issues.map((i) => i.issue)));
 });
 
+test('Near-miss: admins mark it reviewed', () => {
+  const g = createSeededGas({ split: true });
+  g.post({ action: 'hsReport', ...COL, report: { type: 'near-miss', reportId: 'nm-rev', eventDate: new Date().toISOString(), location: 'Yard', what: 'Almost hit', action: 'Nothing needed' } });
+  const find = () => g.post({ action: 'hsList', ...ADMIN }).reports.find((x) => x.id === 'nm-rev');
+  assert.equal(find().status, 'Reported');
+  assert.equal(g.post({ action: 'hsMarkReviewed', ...COL, reportId: 'nm-rev' }).ok, false);
+  assert.equal(g.post({ action: 'hsMarkReviewed', ...ADMIN, reportId: 'nm-rev' }).status, 'Reviewed');
+  assert.equal(find().status, 'Reviewed');
+  assert.equal(g.post({ action: 'hsMarkReviewed', ...ADMIN, reportId: 'nope' }).ok, false);
+});
+
 test('Policies: seeded with the 14, read records per version, visitors see two, admins see who has read', () => {
   const g = createSeededGas({ split: true });
   g.gs.setupHopFarmWorkbook();
