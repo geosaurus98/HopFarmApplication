@@ -70,6 +70,20 @@ test('time sheets: enter a split day, see warnings, save offline, sync, see the 
     assert.equal(g.table('Timesheets', g.setup).length, 2);
     await shot('ts-03-fortnight');
 
+    // Help for Time Sheets and Leave, and clearing a mistaken day.
+    await page.goto(`${url}/#/timesheets/fortnight`);
+    await page.click('#tsHelp');
+    await page.waitForSelector('text=Help — Time Sheets');
+    assert.ok(await page.isVisible('text=Entering your day'));
+    await shot('ts-07-help');
+    await page.goto(`${url}/#/timesheets/day/${yesterday}`);
+    await page.waitForSelector('#tsClear');
+    await page.click('#tsClear');
+    await page.click('.dialog button:has-text("Clear day")');
+    await page.waitForSelector('#tsTable');
+    await page.waitForFunction(() => !document.querySelector('tr[data-date].filled')?.textContent.includes('07:00–12:00'));
+    assert.equal(g.table('Timesheets', g.setup).filter((x) => x.WorkDate === yesterday).length, 0);
+
     // ---- Leave: request as Cole, approve as the owner, see it approved ----
     await page.goto(`${url}/#/timesheets/leave`);
     await page.waitForSelector('#leaveNew');

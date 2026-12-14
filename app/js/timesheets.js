@@ -3,7 +3,7 @@
 import * as db from './db.js';
 import * as L from './logic.js';
 import { api, OfflineError, AuthError } from './sync.js';
-import { h, mount, toast, field, guarded } from './ui.js';
+import { h, mount, toast, field, guarded, confirmDialog } from './ui.js';
 
 let ctx;
 export function initTimesheets(context) { ctx = context; }
@@ -154,7 +154,7 @@ export async function viewFortnight(anchorDate) {
   const range = `${dayLabel(fn.start)} – ${dayLabel(fn.end)}`;
   const closed = L.isPeriodClosed(fn.end, nowLocal(), cfg.fortnightStart, cfg.cutoff);
   mount(ctx.main(),
-    h('div', { class: 'page-head' }, h('div', {}, h('h1', {}, 'Daily Timesheet'),
+    h('div', { class: 'page-head' }, h('div', {}, h('h1', {}, 'Daily Timesheet', h('a', { class: 'btn secondary small', id: 'tsHelp', href: '#/help/timesheets', style: { marginLeft: '.75rem' } }, '? Help')),
       h('p', { class: 'muted', id: 'tsRange' }, range, closed ? ' · closed: changes need a reason' : ` · you can change days until ${dayLabel(fn.deadline.slice(0, 10))} ${fn.deadline.slice(11)}`))),
     h('div', { class: 'actions' },
       h('a', { class: 'btn secondary', id: 'tsPrev', href: `#/timesheets/fortnight/${L.addDays(fn.start, -1)}` }, '← Earlier'),
@@ -253,6 +253,24 @@ export async function viewDay(date) {
     ctx.go('#/timesheets/fortnight');
   }
 
+  async function clearDay() {
+    msg.textContent = '';
+    const pending = ((await db.getMeta('tsQueue')) || []).some((x) => x.by === ctx.session().user.UserEmail && x.day.date === date);
+    if (closed && !reason.value.trim()) { msg.textContent = 'This pay period is closed. Say why this day is being cleared (the reason box above).'; return; }
+    if (!(await confirmDialog(`Clear ${dayLabel(date)}?`, 'The times, leave and tasks for this day are removed. This is logged.', { ok: 'Clear day', danger: true }))) return;
+    try {
+      if (pending) await db.setMeta('tsQueue', ((await db.getMeta('tsQueue')) || []).filter((x) => !(x.by === ctx.session().user.UserEmail && x.day.date === date)));
+      if (navigator.onLine) await api('timesheetClear', { date, lateReason: closed ? reason.value.trim() : '' });
+      else if (!existing.pending) { msg.textContent = 'Clearing a saved day needs an internet connection. Try again when you are online.'; return; }
+      const all = (await db.getMeta('tsDays')) || {};
+      if (all[me()]) { delete all[me()][date]; await db.setMeta('tsDays', all); }
+      toast(`${dayLabel(date)} cleared.`, 'saved');
+      ctx.go('#/timesheets/fortnight');
+    } catch (e) {
+      msg.textContent = e instanceof OfflineError ? 'Could not reach the server. Try again when you are online.' : e.message;
+    }
+  }
+
   drawShifts(); drawTasks(); sync(); update();
   mount(ctx.main(),
     h('div', { class: 'card narrow ts-day' },
@@ -268,6 +286,7 @@ export async function viewDay(date) {
       field('Comment', comment),
       reason ? field('Why is this being added or changed now?', reason) : null,
       summary, msg,
+      existing ? h('p', {}, h('button', { class: 'btn secondary small', type: 'button', id: 'tsClear', onclick: clearDay }, 'Clear this day')) : null,
       h('div', { class: 'row end sticky-actions' }, h('a', { class: 'btn secondary', href: '#/timesheets/fortnight' }, 'Cancel'),
         h('button', { class: 'btn primary big', type: 'button', id: 'tsSave', onclick: save }, 'Save day'))));
 }

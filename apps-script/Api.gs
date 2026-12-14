@@ -70,6 +70,7 @@ function doPost(e) {
       case 'leaveDecide': return json_(Object.assign({ ok: true }, leaveDecide_(user, body)));
       case 'timesheetConfig': return json_(Object.assign({ ok: true }, tsConfig_(user)));
       case 'timesheetSave': return json_(Object.assign({ ok: true }, tsSave_(user, body.day || {})));
+      case 'timesheetClear': return json_(Object.assign({ ok: true }, tsClear_(user, body)));
       case 'timesheetList': return json_(Object.assign({ ok: true }, tsList_(user, body)));
       case 'hsList': return json_({ ok: true, reports: hsList_(user, body) });
       case 'listUsers': return json_({ ok: true, users: requireOwner_(user) && readTable_('Users').map(adminUser_) });
@@ -1390,6 +1391,43 @@ function tsSave_(user, raw) {
   }
 }
 
+/**
+ * Clears a day. In an open pay period the day's rows are removed (logged in the AuditLog). After the period has closed
+ * the day is kept as an empty "Change requested" row with the reason, so whoever does the timecards can see it.
+ */
+function tsClear_(user, body) {
+  const date = String(body.date || '');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error('Choose a valid date.');
+  const fn = tsFortnight_(date);
+  const late = tsNowLocal_() > fn.deadline;
+  const reason = String(body.lateReason || '').trim().slice(0, 500);
+  if (late && !reason) throw new Error('This pay period is closed. Say why this day is being cleared, then try again.');
+  ['Timesheets', 'TimesheetShifts', 'TimesheetTasks'].forEach(t => ensureSheet_(ssFor_(t), t, SCHEMA[t]));
+  const id = String(user.UserEmail).toLowerCase() + '|' + date;
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    const before = readTable_('Timesheets').filter(r => String(r.TimesheetID) === id)[0];
+    if (!before) return { cleared: true, nothing: true };
+    const now = new Date();
+    tsReplaceRows_('TimesheetShifts', r => String(r.TimesheetID) === id, []);
+    tsReplaceRows_('TimesheetTasks', r => String(r.TimesheetID) === id, []);
+    if (late) {
+      tsReplaceRows_('Timesheets', r => String(r.TimesheetID) === id, [{
+        TimesheetID: id, UserEmail: user.UserEmail, UserName: displayName_(user), WorkDate: date, LeaveType: '', LeaveDays: '', WorkedHours: 0, AllocatedHours: 0,
+        Warnings: '', Comment: '', Edited: true, EditCount: Number(before.EditCount || 0) + 1, LastEditedAt: now, EntryStatus: 'Change requested',
+        LateReason: 'Day cleared: ' + reason, CreatedAt: before.CreatedAt, UpdatedAt: now }]);
+    } else {
+      tsReplaceRows_('Timesheets', r => String(r.TimesheetID) === id, []);
+    }
+    appendRows_('AuditLog', [{ AuditID: Utilities.getUuid(), TableName: 'Timesheets', RowID: id, ChangedBy: user.UserEmail, ChangedAt: now,
+      Summary: 'Day cleared (was ' + before.WorkedHours + ' hours)' + (late ? ' | Late: ' + reason : '') }], ssFor_('Timesheets'));
+    return { cleared: true, kept: late };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
 function tsDayOut_(row, day) {
   return { day: { date: day.date, leaveType: day.leaveType, leaveDays: day.leaveDays, comment: day.comment, shifts: day.shifts, tasks: day.tasks,
     worked: day.worked, allocated: day.allocated, warnings: day.warnings, edited: toBool_(row.Edited), editCount: Number(row.EditCount || 0),
@@ -1431,7 +1469,7 @@ function requireAdminQuiet_(user) { try { requireAdmin_(user); return true; } ca
 // Optional: &from=YYYY-MM-DD&to=YYYY-MM-DD limits the days. Read only; nothing here can change data.
 // ---------------------------------------------------------------------------
 const EXCEL_KEY_PROP = 'EXCEL_KEY';
-const EXCEL_TABLES = ['Payroll', 'Timesheets', 'TimesheetShifts', 'TimesheetTasks'];
+const EXCEL_TABLES = ['Payroll', 'Timesheets', 'TimesheetShifts', 'TimesheetTasks', 'Leave'];
 const PAYROLL_SHIFT_COLUMNS = 3; // shifts 1 to 3 get their own columns; any more go in ExtraShifts
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
@@ -1478,8 +1516,29 @@ function excelCsv_(table, from, to) {
   if (EXCEL_TABLES.indexOf(table) === -1) throw new Error('Unknown table.');
   const names = excelNames_();
   if (table === 'Payroll') return payrollCsv_(from, to, names);
+  if (table === 'Leave') return leaveCsv_(from, to, names);
   const headers = SCHEMA[table].filter(h => h !== 'UserName').map(h => (h === 'UserEmail' ? 'Name' : h));
   return toCsv_(headers, excelRows_(table, from, to, names).map(o => headers.map(h => o[h])));
+}
+
+/** Every leave request (any status) that touches the date range, people by name, ready for payroll. */
+function leaveCsv_(from, to, names) {
+  const headers = ['Name', 'LeaveType', 'Status', 'FirstDay', 'LastDay', 'FirstDayHalf', 'LastDayHalf', 'WorkingDays', 'ReturnDate', 'PastDated',
+    'AppliedAt', 'DecidedBy', 'DecidedAt', 'ApproverNote', 'Note'];
+  const iso = v => (v instanceof Date ? v.toISOString() : v === null || v === undefined ? '' : v);
+  const rows = readTable_('LeaveRequests').filter(r => {
+    const a = leaveDateText_(r.FirstDay), b = leaveDateText_(r.LastDay);
+    return (!from || b >= from) && (!to || a <= to);
+  }).map(r => {
+    const email = String(r.UserEmail || '').toLowerCase();
+    const o = { Name: names[email] || r.UserName || email.split('@')[0], LeaveType: r.LeaveType, Status: r.Status,
+      FirstDay: leaveDateText_(r.FirstDay), LastDay: leaveDateText_(r.LastDay), FirstDayHalf: toBool_(r.FirstDayHalf) ? 'TRUE' : 'FALSE',
+      LastDayHalf: toBool_(r.LastDayHalf) ? 'TRUE' : 'FALSE', WorkingDays: r.WorkingDays, ReturnDate: leaveDateText_(r.ReturnDate),
+      PastDated: toBool_(r.PastDated) ? 'TRUE' : 'FALSE', AppliedAt: iso(r.AppliedAt), DecidedBy: r.DecidedBy, DecidedAt: iso(r.DecidedAt),
+      ApproverNote: r.ApproverNote, Note: r.Note };
+    return headers.map(h => iso(o[h]));
+  }).sort((a, b) => String(a[3]).localeCompare(String(b[3])) || String(a[0]).localeCompare(String(b[0])));
+  return toCsv_(headers, rows);
 }
 
 /** One row per person per day with the shifts and tasks alongside, ready for timecards. */

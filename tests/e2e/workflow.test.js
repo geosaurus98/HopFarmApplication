@@ -390,7 +390,7 @@ test('shared tablet: collect offline, analyse leaf by leaf, complete, admin repo
     assert.equal(await page.isVisible('#goMites'), false);
     assert.equal(await page.isVisible('#backBtn'), false, 'H&S is a Trainee\'s home');
     assert.deepEqual(await page.$$eval('#hsMenu .tile-title', (t) => t.map((x) => x.textContent)),
-      ['Near-miss Form', 'Accident Form', 'Safety Observation Form', 'New Hazard Form', 'Hazard Register', 'Policies', "S.O.P's", 'Videos']);
+      ['Near-miss Form', 'Accident Form', 'Safety Observation Form', 'New Hazard Form', 'Hazard Register', 'Policies']);
     await shot('01c-hs-menu');
     await page.click('text=Near-miss Form');
     await page.waitForSelector('#hsForm');

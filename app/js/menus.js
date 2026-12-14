@@ -31,8 +31,7 @@ export const HS_ITEMS = Object.freeze([
   ['new-hazard', 'New Hazard Form'],
   ['hazard-register', 'Hazard Register'],
   ['policies', 'Policies'],
-  ['sops', 'S.O.P\'s'],
-  ['videos', 'Videos'],
+  // S.O.P's and Videos are left off the menu until their content is ready (see docs/hs-forms-spec.md).
 ]);
 
 const HS_ICONS = { 'near-miss': '⚠️', accident: '🚑', observation: '👁️', 'new-hazard': '🚧', 'hazard-register': '📋', policies: '📘', sops: '📄', videos: '🎬' };

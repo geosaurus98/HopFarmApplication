@@ -119,7 +119,7 @@ export async function viewLeave() {
   }
 
   mount(ctx.main(),
-    h('div', { class: 'page-head' }, h('div', {}, h('h1', {}, 'Leave Application'), h('p', { class: 'muted' }, 'Ask for leave and see what has been decided. The Owner approves it.'))),
+    h('div', { class: 'page-head' }, h('div', {}, h('h1', {}, 'Leave Application', h('a', { class: 'btn secondary small', id: 'leaveHelp', href: '#/help/timesheets', style: { marginLeft: '.75rem' } }, '? Help')), h('p', { class: 'muted' }, 'Ask for leave and see what has been decided. The Owner approves it.'))),
     h('div', { class: 'actions' }, h('a', { class: 'btn primary big', id: 'leaveNew', href: '#/timesheets/leave/new' }, 'Request leave')),
     msg, waiting, h('h2', {}, 'My leave (last 12 months)'), list);
   drawMine(await cachedMine());

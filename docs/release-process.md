@@ -267,3 +267,17 @@ Paste the new `Setup.gs` (no new tab; no repair needed). **Needs Attention** now
 - leave requests still **Pending after 7 days** (`LEAVE_WAITING_DAYS`).
 
 They count in the badge on the Needs Attention tile like other warnings.
+
+### 1.23.0: clear a timesheet day, Leave in Excel, help pages
+
+- **Excel:** a fifth address, `?excel=Leave&key=…`, lists every leave request (any status) with the person's
+  name, dates, half days, working days, status, who decided and their note. Payroll can now see approved leave
+  without relying on timesheet days. `&from=` / `&to=` keep requests that touch those dates. Run
+  **Create Excel link for Time Sheets…** again (answer **No** to keep the key) to see all five addresses.
+- **Clear this day:** on a saved timesheet day. In an open pay period the rows are removed and the change is
+  logged in the AuditLog; after the period closes a reason is required and an empty "Change requested" row
+  (Edited, with "Day cleared: reason") stays for whoever does the timecards. Clearing a day already sent needs
+  internet. Paste the new `Api.gs`; no new tabs.
+- **Help:** Help and Reference has a Time Sheets section (entering a day, split and night shifts, the check
+  messages, changing and clearing, asking for and withdrawing leave).
+- **H&S menu:** the S.O.P's and Videos buttons are hidden until their content is ready.

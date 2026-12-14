@@ -116,6 +116,60 @@ export const PLANT_HELP = [
 }]);
 
 /** Items the farm added in the HelpReference sheet (built-in H01–H12 rows are superseded by the above). */
+/** Time Sheets and Leave: how to use them, in plain words. */
+export const TIME_HELP = [
+  {
+    id: 'ts-enter', category: 'Time Sheets', title: 'Entering your day',
+    steps: [
+      'Tap Time Sheets, then Daily Timesheet. You see the fortnight, Monday to Sunday twice.',
+      'Tap Enter today, or tap any day in the list.',
+      'Choose your start and finish times, and your break.',
+      'Tap + Add a task for each job you did: the task, the block or place, and how long.',
+      'Add a comment if you need to, for example "public holiday worked".',
+      'Tap Save day. It is saved on the tablet straight away and sent when there is internet.',
+    ],
+  },
+  {
+    id: 'ts-split', category: 'Time Sheets', title: 'Split shifts and night shifts',
+    text: 'A day can have more than one shift: tap + Add another shift. A shift belongs to the day it starts. If it finishes after midnight, just choose the finish time (7pm to 4am counts as 9 hours on the day you started). The break is entered for each shift.',
+  },
+  {
+    id: 'ts-checks', category: 'Time Sheets', title: 'What the check messages mean',
+    steps: [
+      'Break time? You worked more than 6 hours in a shift and entered no break. Add the break, or leave it if you really had none.',
+      'Allocation short: the tasks add up to less than the hours you worked. Add time to a task or add another task.',
+      'Over allocated: the tasks add up to more than the hours you worked.',
+      'These messages never stop you saving. They are there to help you check.',
+    ],
+  },
+  {
+    id: 'ts-change', category: 'Time Sheets', title: 'Changing a day, and when the fortnight closes',
+    text: 'You can fix any day until 8am on the Monday after the fortnight ends. Changing a day after the day you first saved it is marked "Edited" so payroll can see. After the fortnight closes you can still add or change a day, but you must say why, and it is marked for checking.',
+  },
+  {
+    id: 'ts-clear', category: 'Time Sheets', title: 'Clearing a day by mistake',
+    text: 'Open the day and tap Clear this day. The times, leave and tasks are removed and the change is logged. After the fortnight closes, give the reason first. Clearing a day that has already been sent needs an internet connection.',
+  },
+  {
+    id: 'lv-ask', category: 'Leave', title: 'Asking for leave',
+    steps: [
+      'Tap Time Sheets, then Leave Application, then Request leave.',
+      'Choose the type of leave and the first and last day.',
+      'Tick "half day" if the first or last day is only half a day. Half days are only at the start or the end.',
+      'Check the working days. Weekends and public holidays are not counted. Change the number only if it is wrong.',
+      'Tap Send request. The Owner approves or declines it.',
+    ],
+  },
+  {
+    id: 'lv-status', category: 'Leave', title: 'Seeing what was decided',
+    text: 'Under My leave you can see every request from the last 12 months: Pending, Approved or Declined, who decided, and their note. Approved leave also shows on your timesheet on the days you have not filled in.',
+  },
+  {
+    id: 'lv-withdraw', category: 'Leave', title: 'Withdrawing a request, and leave already taken',
+    text: 'Tap Withdraw on a pending or approved request if your plans change (the Owner is told if it was approved). You can also record leave for days that have already passed, such as sick days. It is marked "After the fact" and the Owner still approves it.',
+  },
+];
+
 export function sheetHelp(rows, section) {
   return rows
     .filter((r) => !/^H\d{2}$/.test(String(r.HelpID)) && (String(r.Section || 'Mites').trim() || 'Mites') === section)

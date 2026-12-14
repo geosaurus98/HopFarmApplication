@@ -1414,3 +1414,45 @@ test('Leave: the same request sent twice (a double tap, or two tablets) is kept 
   g.post({ action: 'leaveRequest', ...COL, request: { requestId: 'leave-tap-0003', ...base, last: '2027-03-04' } });
   assert.equal(g.table('LeaveRequests', g.setup).length, 2);
 });
+
+test('Time sheets: clearing a day removes it (open period) or keeps a change request (closed period)', () => {
+  const g = createSeededGas({ split: true });
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Pacific/Auckland' }).format(new Date());
+  const day = { date: today, shifts: [{ start: '07:00', finish: '15:00', breakMinutes: 30 }], tasks: [{ task: 'Cleaning', block: 'Kiln 1', hours: 7.5 }] };
+  g.post({ action: 'timesheetSave', ...COL, day });
+  g.post({ action: 'timesheetSave', ...ADMIN, day });
+  let r = g.post({ action: 'timesheetClear', ...COL, date: today });
+  assert.equal(r.ok, true, r.error);
+  assert.equal(g.table('Timesheets', g.setup).length, 1, 'only Cole\'s day goes');
+  assert.equal(g.table('TimesheetShifts', g.setup).length, 1);
+  assert.equal(g.table('TimesheetTasks', g.setup).length, 1);
+  assert.ok(g.table('AuditLog', g.setup).some((a) => a.TableName === 'Timesheets' && /Day cleared/.test(a.Summary)));
+  assert.equal(g.post({ action: 'timesheetClear', ...COL, date: today }).nothing, true);
+  // A closed pay period: a reason is needed and an empty change request stays for payroll.
+  const old = { date: '2026-01-06', shifts: [{ start: '07:00', finish: '15:00', breakMinutes: 30 }], tasks: [{ task: 'Cleaning', block: 'Kiln 1', hours: 7.5 }] };
+  g.post({ action: 'timesheetSave', ...COL, day: { ...old, lateReason: 'Forgot' } });
+  assert.match(g.post({ action: 'timesheetClear', ...COL, date: '2026-01-06' }).error, /Say why/);
+  r = g.post({ action: 'timesheetClear', ...COL, date: '2026-01-06', lateReason: 'Entered on the wrong day' });
+  assert.equal(r.kept, true);
+  const left = g.table('Timesheets', g.setup).find((x) => x.WorkDate === '2026-01-06');
+  assert.equal(left.EntryStatus, 'Change requested');
+  assert.match(left.LateReason, /Day cleared: Entered on the wrong day/);
+  assert.equal(Number(left.WorkedHours), 0);
+  assert.equal(g.table('TimesheetShifts', g.setup).filter((x) => x.WorkDate === '2026-01-06').length, 0);
+});
+
+test('Excel Leave feed: every request in the range, by name', () => {
+  const g = createSeededGas({ split: true });
+  g.post({ action: 'leaveRequest', ...COL, request: { requestId: 'leave-xl-0001', type: 'Annual Leave', first: '2027-02-02', last: '2027-02-04', note: 'Trip' } });
+  const id = g.post({ action: 'leaveList', ...ADMIN, scope: 'pending' }).requests[0].id;
+  g.post({ action: 'leaveDecide', ...ADMIN, id, decision: 'approve', note: 'Enjoy' });
+  const key = g.gs.newExcelKey_();
+  const get = (p) => g.gs.doGet({ parameter: p }).getContent();
+  const rows = get({ excel: 'Leave', key }).trim().split('\r\n');
+  assert.match(rows[0], /^Name,LeaveType,Status,FirstDay,LastDay,/);
+  assert.equal(rows.length, 2);
+  assert.match(rows[1], /^Cole Collector,Annual Leave,Approved,2027-02-02,2027-02-04,FALSE,FALSE,3,2027-02-05,FALSE,.*,Ana Admin,.*,Enjoy,Trip$/);
+  assert.equal(get({ excel: 'Leave', key }).includes('@'), false);
+  assert.equal(get({ excel: 'Leave', key, from: '2027-03-01' }).trim().split('\r\n').length, 1);
+  assert.equal(get({ excel: 'Leave', key, to: '2027-02-02' }).trim().split('\r\n').length, 2);
+});

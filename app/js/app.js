@@ -11,7 +11,7 @@ import { initHs, flushHsReports } from './hs.js';
 import { initTimesheets, flushTimesheets } from './timesheets.js';
 import { initLeave, flushLeave } from './leave.js';
 import { initMenus, menuRoutes, visitorRoutes, flushVisitors } from './menus.js';
-import { MITE_HELP, PLANT_HELP, sheetHelp, helpSection } from './help.js';
+import { MITE_HELP, PLANT_HELP, TIME_HELP, sheetHelp, helpSection } from './help.js';
 
 const main = () => document.getElementById('main');
 let session = null; // { apiUrl, login, code, user: { UserEmail, Username, FullName, Role } }
@@ -196,7 +196,7 @@ const routes = [
   [/^#\/reports$/, viewReports],
   [/^#\/attention$/, viewAttention],
   [/^#\/help$/, viewHelp],
-  [/^#\/help\/(mites|plant)$/, viewHelpSection],
+  [/^#\/help\/(mites|plant|timesheets)$/, viewHelpSection],
   [/^#\/mites$/, viewMites],
   [/^#\/users$/, viewUsers],
   [/^#\/user\/([^/]+)$/, (id) => viewUserForm(decodeURIComponent(id))],
@@ -1515,24 +1515,26 @@ function niceCeil(v) {
 // Help (§9.7)
 // ---------------------------------------------------------------------------
 async function viewHelp() {
-  const mites = L.hasSection(session.user, 'Mites');
-  const plants = L.hasSection(session.user, 'Plant Health');
-  if (mites !== plants) return go(mites ? '#/help/mites' : '#/help/plant');
+  const sections = [];
+  if (L.hasSection(session.user, 'Time Sheets')) sections.push(['#/help/timesheets', 'Time Sheets', 'Entering your day, shifts and leave', 'section-tile timesheets']);
+  if (L.hasSection(session.user, 'Mites')) sections.push(['#/help/mites', 'Mite Monitoring', 'Mites, eggs and beneficials; collecting and analysing', 'section-tile mites']);
+  if (L.hasSection(session.user, 'Plant Health')) sections.push(['#/help/plant', 'Plant Health', 'Nutrient deficiencies and pests; weekly checks', 'section-tile plants']);
+  if (sections.length === 1) return go(sections[0][0]);
   mount(main(),
     h('div', { class: 'page-head' }, h('h1', {}, 'Help and Reference')),
-    h('div', { class: 'tiles two' },
-      tile('#/help/mites', 'Mite Monitoring', 'Mites, eggs and beneficials; collecting and analysing', null, 'section-tile mites'),
-      tile('#/help/plant', 'Plant Health', 'Nutrient deficiencies and pests; weekly checks', null, 'section-tile plants')));
+    sections.length ? h('div', { class: 'tiles two' }, sections.map(([href, title, sub, cls]) => tile(href, title, sub, null, cls)))
+      : h('p', { class: 'muted' }, 'There is no help for your sections yet.'));
 }
 
 async function viewHelpSection(which) {
   const extra = await db.getAll('help');
   const isMites = which === 'mites';
-  const items = isMites ? MITE_HELP.concat(sheetHelp(extra, 'Mites')) : PLANT_HELP.concat(sheetHelp(extra, 'Plant Health'));
+  const isTime = which === 'timesheets';
+  const items = isTime ? TIME_HELP : isMites ? MITE_HELP.concat(sheetHelp(extra, 'Mites')) : PLANT_HELP.concat(sheetHelp(extra, 'Plant Health'));
   mount(main(),
     h('div', { class: 'page-head' },
-      h('h1', {}, isMites ? 'Help — Mite Monitoring' : 'Help — Plant Health'),
-      h('a', { class: 'btn secondary small', href: isMites ? '#/mites' : '#/plant-health' }, isMites ? 'Mite Monitoring' : 'Plant Health')),
+      h('h1', {}, isTime ? 'Help — Time Sheets' : isMites ? 'Help — Mite Monitoring' : 'Help — Plant Health'),
+      h('a', { class: 'btn secondary small', href: isTime ? '#/timesheets' : isMites ? '#/mites' : '#/plant-health' }, isTime ? 'Time Sheets' : isMites ? 'Mite Monitoring' : 'Plant Health')),
     isMites ? h('section', { class: 'card' },
       h('h2', {}, 'Mite control in hops — poster'),
       h('a', { href: 'help/mite-control-poster.webp', target: '_blank', rel: 'noopener' },
