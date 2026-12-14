@@ -268,13 +268,18 @@ export async function viewHsReports() {
   }
   if (!listCache.length) { list.replaceChildren(h('p', { class: 'muted' }, 'No reports yet. They appear here as soon as someone sends one.')); return; }
   list.replaceChildren(h('div', { class: 'report-list' }, listCache.map((r) => h('a', { class: 'report-row', href: `#/hs/report/${r.id}` },
-    h('strong', {}, r.number), ' ', h('span', { class: 'pill' }, r.status),
+    h('strong', {}, r.number), ' ', statusBadge(r.status),
     r.details.late ? h('span', { class: 'pill late' }, 'Late report') : null,
     h('div', { class: 'muted small' }, `${TYPE_LABEL[r.type] || r.type} · ${when(r.eventDate)} · ${r.reportedBy}`),
     h('div', {}, r.summary)))));
 }
 
-const line = (label, value) => h('tr', {}, h('th', {}, label), h('td', {}, value === undefined || value === '' ? '—' : Array.isArray(value) ? (value.join(', ') || '—') : String(value)));
+/** Coloured status: amber = still to be completed, blue = being reviewed, green = done. */
+const STATUS_LOOK = { Open: ['awaiting', '● '], 'In review': ['progress', '◐ '], Closed: ['complete', '✓ '], 'Waiting for approval': ['awaiting', '● '],
+  'On register': ['complete', '✓ '], Declined: ['cancelled', ''] };
+const statusBadge = (status) => { const [cls, mark] = STATUS_LOOK[status] || ['', '']; return h('span', { class: `pill ${cls}`, 'data-status': status }, `${mark}${status}`); };
+
+const line = (label, value) => h('tr', {}, h('th', {}, label), h('td', {}, value === undefined || value === '' ? '—' : value instanceof Node ? value : Array.isArray(value) ? (value.join(', ') || '—') : String(value)));
 
 export async function viewHsReport(id) {
   if (!ctx.session() || !L.isAdminRole(ctx.session().user.Role)) return ctx.go('#/hs');
@@ -282,7 +287,7 @@ export async function viewHsReport(id) {
   const r = listCache.find((x) => x.id === id);
   if (!r) return ctx.go('#/hs/reports');
   const d = r.details;
-  const rows = [line('Report number', r.number), line('Status', r.status), line('Reported by', r.reportedBy), line('Date and time of event', when(r.eventDate)),
+  const rows = [line('Report number', r.number), line('Status', statusBadge(r.status)), line('Reported by', r.reportedBy), line('Date and time of event', when(r.eventDate)),
     line('Reported on', when(r.reportedAt)), line('Location', r.location)];
   if (r.type === 'accident') {
     rows.push(line('Person(s) involved', d.people), line('Who', d.who), line('Site', d.site), line('What happened', d.what),

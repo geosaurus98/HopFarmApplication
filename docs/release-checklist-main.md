@@ -1,6 +1,6 @@
-# Release checklist: the redesign (1.25.0) to the workers' app
+# Release checklist: the redesign (1.25.1) to the workers' app
 
-Live today: **1.7.8** (`main`). Going live: **1.25.0** (`develop` / `feature-home-redesign`, same code).
+Live today: **1.7.8** (`main`). Going live: **1.25.1** (`develop` / `feature-home-redesign`, same code).
 That is 44 commits: new home screens and levels, Health & Safety forms, Hazard Register, Policies,
 Visitor sign-in, Time Sheets, Leave, the Excel feed, Needs Attention lines, and the design pass.
 `main` merges in cleanly (the live fixes are already in the redesign).
@@ -49,7 +49,7 @@ Visitor sign-in, Time Sheets, Leave, the Excel feed, Needs Attention lines, and 
    - [ ] the `TimesheetTasks`, `TimesheetPlaces` and `TimesheetLeaveTypes` lists
 6. [ ] Check **Hop Farm → Set export email addresses…** and **Send me a test email**; **Turn on weekly backup** is still on.
 7. [ ] **Merge the app:** open a pull request **`develop` → `main`**, check it shows the redesign only, and merge it (one Netlify deploy). Wait about a minute.
-8. [ ] On a tablet: open the live app; the **"new version available"** bar appears; tap it. The version shown should be **1.25.0**.
+8. [ ] On a tablet: open the live app; the **"new version available"** bar appears; tap it. The version shown should be **1.25.1**.
 
 ## D. Right after (smoke test on LIVE)
 
