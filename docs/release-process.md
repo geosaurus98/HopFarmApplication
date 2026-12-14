@@ -281,3 +281,8 @@ They count in the badge on the Needs Attention tile like other warnings.
 - **Help:** Help and Reference has a Time Sheets section (entering a day, split and night shifts, the check
   messages, changing and clearing, asking for and withdrawing leave).
 - **H&S menu:** the S.O.P's and Videos buttons are hidden until their content is ready.
+
+## 1.24.0 (test site)
+
+- Server: paste the new `Api.gs`; publish a new version of the same deployment. No new tabs. H&S emails with a body diagram now include a picture of the person (front and back) with red dots.
+- App: sample results have boxes for leaves with PP, leaves with beneficials and the most 2SM on one leaf, plus a 2SM distribution chart; progress never shows above 100%; a vertical line separates pest and predator columns in the leaf table; Time Sheets and H&S forms open instantly from the saved settings.

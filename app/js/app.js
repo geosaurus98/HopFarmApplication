@@ -1053,17 +1053,22 @@ async function viewSample(id) {
       sampleBars(sum),
       h('div', { class: 'stats' },
         stat('PP : 2SM ratio', sum.PredatorToPestRatio ?? '—', 'predators per pest mite'),
-        stat('Leaves with 2SM', pct(sum.PctLeavesWithTwoSM), `${sum.LeavesWithTwoSM} of ${sum.LeavesAnalysed}`))) : null,
+        stat('Leaves with 2SM', pct(sum.PctLeavesWithTwoSM), `${sum.LeavesWithTwoSM} of ${sum.LeavesAnalysed}`),
+        stat('Leaves with PP', pct(sum.PctLeavesWithPP), `${sum.LeavesWithPP} of ${sum.LeavesAnalysed}`),
+        stat('Leaves with beneficials', pct(sum.PctLeavesWithBeneficial), `${sum.LeavesWithBeneficial} of ${sum.LeavesAnalysed}`),
+        stat('Most 2SM on one leaf', sum.MaxTwoSMOnLeaf, sum.MaxTwoSMOnLeaf ? `leaf ${sum.MaxTwoSMLeaf}` : 'none found')),
+      h('h3', { class: 'dist-title' }, 'Leaves by number of 2SM'),
+      distChart(L.twoSMDistribution(leaves))) : null,
     h('section', { class: 'card' },
       h('h2', {}, `Leaves (${leaves.length})`),
       leaves.length ? h('div', { class: 'table-wrap' }, h('table', { class: 'leaf-table' },
-        h('thead', {}, h('tr', {}, h('th', {}, 'Leaf'), COUNT_FIELDS.map((c) => h('th', {}, c.short)), h('th', {}, 'Notes'))),
+        h('thead', {}, h('tr', {}, h('th', {}, 'Leaf'), COUNT_FIELDS.map((c) => h('th', { class: c.key === 'PhytoseiulusCount' ? 'divide' : '' }, c.short)), h('th', {}, 'Notes'))),
         h('tbody', {}, leaves.map((l) => h('tr', {
           class: editable ? 'clickable' : '',
           onclick: editable ? () => go(`#/leaf/${id}/${l.LeafAnalysisID}`) : null,
         },
         h('td', {}, String(l.LeafNumber), pendingIds.has(l.LeafAnalysisID) ? h('span', { class: 'dot-pending', title: 'Not yet uploaded' }) : null),
-        COUNT_FIELDS.map((c) => h('td', { class: Number(l[c.key]) > 0 ? 'nonzero' : '' }, String(l[c.key]))),
+        COUNT_FIELDS.map((c) => h('td', { class: `${Number(l[c.key]) > 0 ? 'nonzero' : ''}${c.key === 'PhytoseiulusCount' ? ' divide' : ''}` }, String(l[c.key]))),
         h('td', { class: 'small' }, [l.OtherBeneficialDescription, l.LeafComment].filter(Boolean).join(' · '), l.LeafPhoto ? photoIcon(l.LeafPhoto) : null)))))) : h('p', { class: 'muted' }, 'No leaves recorded yet. Tap Start analysis to begin.')));
 }
 
@@ -1504,6 +1509,16 @@ function sampleBars(sum) {
       h('span', { class: 'hbar-label' }, m.short),
       h('span', { class: 'hbar-track' }, h('span', { class: 'hbar', style: { width: `${(v / max) * 100}%` } })),
       h('span', { class: 'hbar-value' }, fmtNum(v)))));
+}
+
+/** Column chart: number of leaves in each 2SM band. */
+function distChart(bands) {
+  const max = Math.max(...bands.map((b) => b.count), 1);
+  return h('div', { class: 'dist', role: 'img', 'aria-label': `Leaves by 2SM count: ${bands.map((b) => `${b.label} mites ${b.count}`).join(', ')}` },
+    bands.map((b) => h('div', { class: 'dist-col' },
+      h('span', { class: 'dist-n' }, String(b.count)),
+      h('span', { class: 'dist-bar', style: { height: `${Math.max(b.count ? 4 : 0, (b.count / max) * 100)}%` } }),
+      h('span', { class: 'dist-l' }, b.label))));
 }
 
 function niceCeil(v) {

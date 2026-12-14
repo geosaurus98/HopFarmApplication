@@ -103,6 +103,12 @@ test('summary, export rows and CSV escaping', () => {
   assert.equal(sum.PredatorToPestRatio, 0.5);
   assert.equal(sum.PctLeavesWithTwoSM, 0.5);
   assert.equal(L.sampleSummary({}, []).PredatorToPestRatio, null);
+  assert.equal(sum.MaxTwoSMOnLeaf, 4);
+  assert.equal(sum.MaxTwoSMLeaf, 2);
+  assert.equal(sum.PctLeavesWithPP, 1);
+  assert.equal(sum.PctLeavesWithBeneficial, 0);
+  assert.deepEqual(L.twoSMDistribution(leaves.filter((l) => l.SampleID === 's1')).map((b) => b.count), [1, 0, 1, 0, 0]);
+  assert.equal(L.progress({ TargetLeafCount: 10 }, Array.from({ length: 14 }, (_, i) => ({ LeafNumber: i + 1 }))).pct, 1); // never above 100%
 
   const names = (e) => ({ 'c@x': 'Cole', 'a@x': 'Lee' }[e] || e);
   const rows = L.leafExportRows(samples, leaves, names);

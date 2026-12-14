@@ -165,7 +165,7 @@ export function progress(sample, leaves) {
     target,
     analysed,
     remaining: Math.max(0, target - analysed),
-    pct: target > 0 ? analysed / target : 0,
+    pct: target > 0 ? Math.min(1, analysed / target) : 0, // never shows past 100%
     reached: analysed >= target && target > 0,
   };
 }
@@ -285,7 +285,32 @@ export function sampleSummary(sample, leaves) {
     TotalDead2SM: sum('DeadTetranychusCount'),
     TotalEaten2SMEggs: sum('EatenTwoSpotEggCount'),
     PctLeavesWithTwoSM: n ? round3(infested / n) : null,
+    ...leafExtras(ls),
   };
+}
+
+const withPP = (l) => Number(l.PhytoseiulusCount) > 0;
+const withBeneficial = (l) => beneficialTotal(l) > 0 || Number(l.OtherBeneficialCount) > 0;
+
+/** Extra results: highest 2SM on one leaf (and which leaf), and how many leaves had predators / beneficials. */
+function leafExtras(ls) {
+  const n = ls.length;
+  let max = 0; let maxLeaf = null;
+  for (const l of ls) { const c = Number(l.TetranychusCount) || 0; if (c > max) { max = c; maxLeaf = Number(l.LeafNumber); } }
+  const pp = ls.filter(withPP).length;
+  const ben = ls.filter(withBeneficial).length;
+  return {
+    MaxTwoSMOnLeaf: max, MaxTwoSMLeaf: maxLeaf,
+    LeavesWithPP: pp, PctLeavesWithPP: n ? round3(pp / n) : null,
+    LeavesWithBeneficial: ben, PctLeavesWithBeneficial: n ? round3(ben / n) : null,
+  };
+}
+
+/** How many leaves had 0, 1–2, 3–5, 6–10 or 11+ two-spotted mites. */
+export const TWOSM_BANDS = Object.freeze([['0', 0, 0], ['1–2', 1, 2], ['3–5', 3, 5], ['6–10', 6, 10], ['11+', 11, Infinity]]);
+export function twoSMDistribution(leaves) {
+  const ls = liveLeaves(leaves);
+  return TWOSM_BANDS.map(([label, lo, hi]) => ({ label, count: ls.filter((l) => { const c = Number(l.TetranychusCount) || 0; return c >= lo && c <= hi; }).length }));
 }
 
 export const LEAF_EXPORT_HEADERS = [

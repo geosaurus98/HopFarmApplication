@@ -86,15 +86,22 @@ export function bodyDiagram(view, marks, onChange) {
 }
 
 let hsConfig = { allowAnonymous: false };
-async function loadConfig() {
-  const cached = await db.getMeta('hsConfig');
-  if (cached) hsConfig = cached;
-  if (!navigator.onLine) return;
+let hsRefreshAt = 0;
+async function refreshHsConfig() {
   try {
     const res = await api('hsConfig');
     hsConfig = { allowAnonymous: !!res.allowAnonymous };
     await db.setMeta('hsConfig', hsConfig);
+    hsRefreshAt = Date.now();
   } catch (e) { /* keep what we have */ }
+}
+/** Opens at once from the saved setting; the server's answer is fetched quietly. Only the first time does it wait (up to 4 s). */
+async function loadConfig() {
+  const cached = await db.getMeta('hsConfig');
+  if (cached) hsConfig = cached;
+  if (!navigator.onLine) return;
+  if (cached) { if (Date.now() - hsRefreshAt > 30000) refreshHsConfig(); return; }
+  await Promise.race([refreshHsConfig(), new Promise((r) => setTimeout(r, 4000))]);
 }
 
 export async function viewHsForm(path) {

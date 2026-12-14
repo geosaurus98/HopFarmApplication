@@ -32,16 +32,28 @@ export const hoursLabel = (h2) => `${Math.floor(h2)}:${pad(Math.round((h2 % 1) *
 // Settings (task, place and leave lists, pay period) and this person's days, kept on the tablet.
 // ---------------------------------------------------------------------------
 const EMPTY_CONFIG = { tasks: [], places: [], leaveTypes: [], holidays: [], fortnightStart: L.TS_DEFAULT_FORTNIGHT_START, cutoff: '08:00' };
-export async function loadConfig() {
-  let cfg = (await db.getMeta('tsConfig')) || EMPTY_CONFIG;
-  if (navigator.onLine) {
+let cfgRefresh = null; let cfgAt = 0;
+/** Fetches the lists from the server and keeps them on the tablet. Never throws. */
+function refreshConfig() {
+  if (cfgRefresh) return cfgRefresh;
+  cfgRefresh = (async () => {
     try {
       const res = await api('timesheetConfig');
-      cfg = { tasks: res.tasks, places: res.places, leaveTypes: res.leaveTypes, holidays: res.holidays || [], fortnightStart: res.fortnightStart, cutoff: res.cutoff };
-      await db.setMeta('tsConfig', cfg);
-    } catch (e) { /* keep what we have */ }
+      await db.setMeta('tsConfig', { tasks: res.tasks, places: res.places, leaveTypes: res.leaveTypes, holidays: res.holidays || [], fortnightStart: res.fortnightStart, cutoff: res.cutoff });
+      cfgAt = Date.now();
+    } catch (e) { /* keep what we have */ } finally { cfgRefresh = null; }
+  })();
+  return cfgRefresh;
+}
+/** Draws straight from what is on the tablet; the server's copy is fetched quietly for next time. Only the very first time does it wait. */
+export async function loadConfig() {
+  const cached = await db.getMeta('tsConfig');
+  if (cached) {
+    if (navigator.onLine && Date.now() - cfgAt > 30000) refreshConfig();
+    return cached;
   }
-  return cfg;
+  if (navigator.onLine) await Promise.race([refreshConfig(), new Promise((r) => setTimeout(r, 4000))]);
+  return (await db.getMeta('tsConfig')) || EMPTY_CONFIG;
 }
 const me = () => String(ctx.session().user.UserEmail).toLowerCase();
 const loadDays = async () => ((await db.getMeta('tsDays')) || {})[me()] || {};

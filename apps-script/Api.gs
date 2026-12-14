@@ -311,6 +311,62 @@ function hsReport_(user, r) {
   return { recorded: true, number: saved.ReportNumber, emailed: emailed };
 }
 
+/**
+ * Draws the front and back of a person (left and right) with a red dot for each mark and returns the
+ * PNG as signed bytes. Written by hand because Apps Script cannot turn an SVG into a picture.
+ */
+function bodyPng_(marks) {
+  const S = 2, VW = 100 * S, VH = 200 * S, GAP = 20, W = VW * 2 + GAP, H = VH;
+  const rrect = (cx, cy, hw, hh, r) => ({ rect: true, cx, cy, hw, hh, r });
+  const shapes = [{ circle: true, cx: 50, cy: 14, r: 11 }, rrect(50, 60, 16, 33, 8), rrect(24, 60, 7, 31, 7), rrect(76, 60, 7, 31, 7),
+    rrect(41.5, 141, 6.5, 49, 6), rrect(58.5, 141, 6.5, 49, 6)];
+  const sd = (sh, x, y) => {
+    if (sh.circle) return Math.hypot(x - sh.cx, y - sh.cy) - sh.r;
+    const qx = Math.abs(x - sh.cx) - (sh.hw - sh.r), qy = Math.abs(y - sh.cy) - (sh.hh - sh.r);
+    return Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) - sh.r;
+  };
+  const dots = [[], []];
+  (marks || []).forEach(m => { dots[m.view === 'back' ? 1 : 0].push([Number(m.x), Number(m.y) * 2]); });
+  const raw = [];
+  for (let py = 0; py < H; py++) {
+    raw.push(0);
+    for (let px = 0; px < W; px++) {
+      let c = 0;
+      const side = px < VW ? 0 : (px >= VW + GAP ? 1 : -1);
+      if (side >= 0) {
+        const x = (px - side * (VW + GAP)) / S, y = py / S;
+        let best = 1e9;
+        for (const sh of shapes) best = Math.min(best, sd(sh, x, y));
+        c = best < -0.75 ? 1 : (best <= 0.75 ? 2 : 0);
+        for (const dt of dots[side]) {
+          const dd = Math.hypot(x - dt[0], y - dt[1] / 1);
+          if (dd <= 4) { c = 3; } else if (dd <= 5 && c !== 3) { c = 4; }
+        }
+      }
+      raw.push(c);
+    }
+  }
+  const crcTable = [];
+  for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1); crcTable[n] = c >>> 0; }
+  const crc = bytes => { let c = 0xFFFFFFFF; for (let i = 0; i < bytes.length; i++) c = crcTable[(c ^ bytes[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+  const u32 = n => [(n >>> 24) & 255, (n >>> 16) & 255, (n >>> 8) & 255, n & 255];
+  const chunk = (type, data) => { const t = type.split('').map(ch => ch.charCodeAt(0)); return [].concat(u32(data.length), t, data, u32(crc(t.concat(data)))); };
+  // zlib with "stored" (uncompressed) blocks
+  let a = 1, b = 0;
+  for (let i = 0; i < raw.length; i++) { a = (a + raw[i]) % 65521; b = (b + a) % 65521; }
+  const z = [0x78, 0x01];
+  for (let i = 0; i < raw.length; i += 65535) {
+    const part = raw.slice(i, i + 65535), last = i + 65535 >= raw.length ? 1 : 0, len = part.length;
+    z.push(last, len & 255, len >> 8, (~len) & 255, ((~len) >> 8) & 255);
+    for (let j = 0; j < part.length; j++) z.push(part[j]);
+  }
+  Array.prototype.push.apply(z, u32(((b << 16) | a) >>> 0));
+  const palette = [255, 255, 255, 232, 223, 210, 85, 85, 85, 211, 47, 47, 255, 255, 255];
+  const bytes = [137, 80, 78, 71, 13, 10, 26, 10].concat(chunk('IHDR', [].concat(u32(W), u32(H), [8, 3, 0, 0, 0])),
+    chunk('PLTE', palette), chunk('IDAT', z), chunk('IEND', []));
+  return bytes.map(v => (v > 127 ? v - 256 : v));
+}
+
 /** Emails the report to the H&S addresses in Settings. A mail problem never loses the report. */
 function hsEmail_(type, rec, d, user) {
   try {
@@ -326,8 +382,17 @@ function hsEmail_(type, rec, d, user) {
       lines.push(k + ': ' + (k === 'bodyMarks' ? v.length + ' mark(s) on the body diagram: ' + v.map(m => m.view + ' ' + m.x + ',' + m.y).join('; ')
         : Array.isArray(v) ? v.join(', ') : v));
     });
-    MailApp.sendEmail({ to: [...new Set(to)].join(','), subject: (environment_() === 'TEST' ? '[TEST] ' : '') + type.label + ' ' + rec.ReportNumber,
-      body: lines.join('\n'), name: 'Nelson Lakes Hops app' });
+    const message = { to: [...new Set(to)].join(','), subject: (environment_() === 'TEST' ? '[TEST] ' : '') + type.label + ' ' + rec.ReportNumber,
+      body: lines.join('\n'), name: 'Nelson Lakes Hops app' };
+    if (d.bodyMarks && d.bodyMarks.length) {
+      // A picture of the person with the marked places, so the email shows where it happened.
+      const esc = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      message.htmlBody = '<div style="font-family:Arial,sans-serif;font-size:14px;line-height:1.5">' + lines.map(esc).join('<br>')
+        + '<p style="margin:16px 0 4px"><b>Where on the body</b> (left: front, right: back, red dots: where it happened)</p>'
+        + '<img src="cid:bodyDiagram" alt="Body diagram" width="420" height="400"></div>';
+      message.inlineImages = { bodyDiagram: Utilities.newBlob(bodyPng_(d.bodyMarks), 'image/png', 'body.png') };
+    }
+    MailApp.sendEmail(message);
     return true;
   } catch (e) {
     return false;

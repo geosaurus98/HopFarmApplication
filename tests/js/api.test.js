@@ -1108,6 +1108,12 @@ test('H&S accident report: validated, flagged when late or major, emailed, and l
   assert.equal(d.late, false);
   assert.equal(d.majorInjury, false);
   assert.match(g.mail.sent[0].body, /2 mark\(s\) on the body diagram/);
+  const png = Buffer.from(g.mail.sent[0].inlineImages.bodyDiagram.bytes.map((b) => (b + 256) % 256));
+  assert.equal(png.slice(1, 4).toString(), 'PNG');
+  assert.match(g.mail.sent[0].htmlBody, /cid:bodyDiagram/);
+  const idat = png.indexOf('IDAT'); const len = png.readUInt32BE(idat - 4);
+  assert.equal(require('zlib').inflateSync(png.slice(idat + 4, idat + 4 + len)).length, 400 * (420 + 1)); // a real, readable picture
+  require('fs').writeFileSync(process.env.PNG_OUT || '/dev/null', png);
 
   r = g.post({ action: 'hsReport', ...COL, report: { ...base, reportId: 'acc-report-2', severity: 'Major injury', eventDate: new Date(Date.now() - 3 * 86400000).toISOString() } });
   const d2 = JSON.parse(g.table('HsReports')[1].Details);
