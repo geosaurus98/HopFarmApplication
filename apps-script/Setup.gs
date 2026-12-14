@@ -202,6 +202,8 @@ const BENEFICIAL_FIELDS = ['LadybirdStethorusCount', 'LadybirdOtherCount', 'Lace
   'PredatoryMidgeCount', 'SpiderCount', 'BeneficialOtherCount'];
 
 const HIGH_COUNT_THRESHOLD = 100;   // per-leaf count that is flagged for review
+const LATE_TIMESHEET_DAYS = 30;   // a late timesheet entry stays on Needs Attention this long
+const LEAVE_WAITING_DAYS = 7;     // leave still Pending after this many days is flagged
 const STALE_ANALYSIS_DAYS = 7;      // "In Progress" longer than this is flagged
 const AWAITING_ALERT_DAYS = 3;      // waiting for analysis longer than this is flagged
 
@@ -869,6 +871,21 @@ function dataQualityList_() {
       else if (Number(v) < 0 || Number(v) !== Math.floor(Number(v))) add('ERROR', 'LeafAnalysis', l.LeafAnalysisID, label, c + ' is not a non-negative whole number', sid);
       else if (Number(v) > HIGH_COUNT_THRESHOLD) add('INFO', 'LeafAnalysis', l.LeafAnalysisID, label, c + ' is unusually high (' + v + ')', sid);
     });
+  });
+
+  // Time Sheets: days added or changed after their pay period closed (kept for 30 days), and leave waiting a long time for a decision.
+  const dayText = v => (v instanceof Date ? Utilities.formatDate(v, tz_(), 'yyyy-MM-dd') : String(v || '').slice(0, 10));
+  readTable_('Timesheets').forEach(t => {
+    if (t.EntryStatus !== 'Late entry' && t.EntryStatus !== 'Change requested') return;
+    if (t.UpdatedAt && (now - new Date(t.UpdatedAt)) / 86400000 > LATE_TIMESHEET_DAYS) return;
+    add('WARN', 'Timesheets', t.TimesheetID, (t.UserName || t.UserEmail) + ' · timesheet for ' + dayText(t.WorkDate),
+      t.EntryStatus + ' after the pay period closed' + (t.LateReason ? ': ' + t.LateReason : '') + '. Check it in Excel.');
+  });
+  readTable_('LeaveRequests').forEach(r => {
+    if (r.Status !== 'Pending') return;
+    const days = Math.floor((now - new Date(r.AppliedAt)) / 86400000);
+    if (days > LEAVE_WAITING_DAYS) add('WARN', 'LeaveRequests', r.LeaveID, (r.UserName || r.UserEmail) + ' · leave ' + dayText(r.FirstDay) + ' to ' + dayText(r.LastDay),
+      'Leave request waiting for approval for ' + days + ' days');
   });
 
   const order = { ERROR: 0, WARN: 1, INFO: 2 };

@@ -1371,3 +1371,32 @@ test('Leave: requests count working days (holidays, half days), are emailed, app
   // The timesheet config carries the holidays.
   assert.ok(g.post({ action: 'timesheetConfig', ...COL }).holidays.some((h) => h.date === '2027-02-01' && /Nelson/.test(h.name)));
 });
+
+test('Needs Attention lists late timesheet entries and leave waiting too long', () => {
+  const g = createSeededGas({ split: true });
+  assert.equal(g.post({ action: 'attention', ...ADMIN }).issues.some((i) => i.table === 'Timesheets'), false);
+  const old = { date: '2026-01-06', shifts: [{ start: '07:00', finish: '15:00', breakMinutes: 30 }], tasks: [{ task: 'Cleaning', block: 'Kiln 1', hours: 7.5 }] };
+  assert.equal(g.post({ action: 'timesheetSave', ...COL, day: { ...old, lateReason: 'Forgot to fill it in' } }).ok, true);
+  let issues = g.post({ action: 'attention', ...ADMIN }).issues.filter((i) => i.table === 'Timesheets');
+  assert.equal(issues.length, 1);
+  assert.equal(issues[0].severity, 'WARN');
+  assert.match(issues[0].record, /Cole Collector · timesheet for 2026-01-06/);
+  assert.match(issues[0].issue, /Late entry after the pay period closed: Forgot to fill it in/);
+  // An on-time day is not listed.
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Pacific/Auckland' }).format(new Date());
+  g.post({ action: 'timesheetSave', ...COL, day: { date: today, leaveType: 'Sick Leave' } });
+  assert.equal(g.post({ action: 'attention', ...ADMIN }).issues.filter((i) => i.table === 'Timesheets').length, 1);
+  // Old late entries drop off after 30 days.
+  const tsSheet = g.setup.sheets.Timesheets.data;
+  const upd = tsSheet[0].indexOf('UpdatedAt');
+  tsSheet[1][upd] = new Date(Date.now() - 40 * 86400000);
+  assert.equal(g.post({ action: 'attention', ...ADMIN }).issues.filter((i) => i.table === 'Timesheets').length, 0);
+  // Leave waiting more than a week.
+  g.post({ action: 'leaveRequest', ...COL, request: { requestId: 'leave-wait-1', type: 'Annual Leave', first: '2027-03-01', last: '2027-03-02' } });
+  assert.equal(g.post({ action: 'attention', ...ADMIN }).issues.filter((i) => i.table === 'LeaveRequests').length, 0);
+  const lv = g.setup.sheets.LeaveRequests.data;
+  lv[1][lv[0].indexOf('AppliedAt')] = new Date(Date.now() - 9 * 86400000);
+  issues = g.post({ action: 'attention', ...ADMIN }).issues.filter((i) => i.table === 'LeaveRequests');
+  assert.equal(issues.length, 1);
+  assert.match(issues[0].issue, /waiting for approval for 9 days/);
+});

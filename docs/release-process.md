@@ -256,3 +256,14 @@ declines it from Time Sheets → Leave Application. People see their last 12 mon
 withdraw a pending or approved request (the owner's address is emailed for an approved one). Dates
 already past are recorded after the fact and flagged, and still need approval. Approved leave is
 shown on the fortnight view for days with no timesheet. No leave balances yet.
+
+### Needs Attention: late timesheets and waiting leave (server only)
+
+Paste the new `Setup.gs` (no new tab; no repair needed). **Needs Attention** now also lists, as warnings:
+
+- timesheet days added or changed **after their pay period closed** ("Late entry" or "Change requested",
+  with the person's reason), for 30 days after the entry. Whoever does the timecards checks them in Excel;
+  there is no accept button in the app, so they drop off after 30 days (`LATE_TIMESHEET_DAYS`).
+- leave requests still **Pending after 7 days** (`LEAVE_WAITING_DAYS`).
+
+They count in the badge on the Needs Attention tile like other warnings.
