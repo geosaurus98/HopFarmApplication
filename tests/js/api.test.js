@@ -1295,16 +1295,27 @@ test('Excel feed: needs the secret key, serves the three time sheet tables as CS
   assert.equal(get({ excel: 'Timesheets', key: 'wrong' }), 'Not found.');
   assert.equal(get({ excel: 'Users', key }), 'Not found.');
   const sheet = get({ excel: 'Timesheets', key }).trim().split('\r\n');
-  assert.match(sheet[0], /^TimesheetID,UserEmail,UserName,WorkDate,/);
+  assert.match(sheet[0], /^TimesheetID,Name,WorkDate,/);
   assert.equal(sheet.length, 2);
-  assert.match(sheet[1], new RegExp(`col@farm.nz\\|${today},col@farm.nz,.*,${today},`));
+  assert.match(sheet[1], new RegExp(`^Cole Collector ${today},Cole Collector,${today},`));
+  assert.equal(get({ excel: 'Timesheets', key }).includes('@'), false, 'no email addresses in the Excel feed');
   assert.match(sheet[1], /"Stat, ""quoted"""/);
   const shifts = get({ excel: 'TimesheetShifts', key }).trim().split('\r\n');
-  assert.match(shifts[1], /,1,07:00,15:30,30,8$/);
-  assert.equal(get({ excel: 'TimesheetTasks', key }).trim().split('\r\n').length, 2);
+  assert.match(shifts[1], /^Cole Collector .* shift 1,Cole Collector .*,Cole Collector,.*,1,07:00,15:30,30,8$/);
+  // Payroll: one row per person per day with shifts and tasks together.
+  g.post({ action: 'timesheetSave', ...COL, day: { date: today, comment: 'Stat', shifts: [{ start: '06:00', finish: '10:00', breakMinutes: 0 }, { start: '14:00', finish: '18:00', breakMinutes: 15 }, { start: '20:00', finish: '22:00', breakMinutes: 0 }, { start: '23:00', finish: '23:30', breakMinutes: 0 }],
+    tasks: [{ task: 'Cleaning', block: 'Kiln 1', hours: 4 }, { task: 'Weed Spraying', block: 'All', hours: 6 }] } });
+  const pay = get({ excel: 'Payroll', key }).trim().split('\r\n');
+  assert.equal(pay.length, 2);
+  assert.match(pay[0], /^Name,WorkDate,Weekday,LeaveType,LeaveDays,Shift1Start,Shift1Finish,Shift1BreakMin,Shift2Start/);
+  assert.match(pay[1], new RegExp(`^Cole Collector,${today},[A-Z][a-z]{2},,,06:00,10:00,0,14:00,18:00,15,20:00,22:00,0,23:00-23:30 \\(break 0 min\\),15,`));
+  assert.match(pay[1], /Cleaning \(Kiln 1\) 4h; Weed Spraying \(All\) 6h/);
+  assert.equal(get({ excel: 'Payroll', key }).includes('@'), false);
+  assert.equal(get({ excel: 'Payroll', key, to: '2000-01-01' }).trim().split('\r\n').length, 1);
+  assert.equal(get({ excel: 'TimesheetTasks', key }).trim().split('\r\n').length, 3); // header + the two task lines saved above
   // Date range.
   assert.equal(get({ excel: 'Timesheets', key, from: '2099-01-01' }).trim().split('\r\n').length, 1);
   // The normal API address still answers.
   assert.equal(JSON.parse(g.gs.doGet().getContent()).ok, true);
-  assert.equal(g.gs.excelLinks_('https://x/exec', key)[2].url, `https://x/exec?excel=TimesheetTasks&key=${key}`);
+  assert.equal(g.gs.excelLinks_('https://x/exec', key)[3].url, `https://x/exec?excel=TimesheetTasks&key=${key}`);
 });

@@ -1427,7 +1427,9 @@ function requireAdminQuiet_(user) { try { requireAdmin_(user); return true; } ca
 // Optional: &from=YYYY-MM-DD&to=YYYY-MM-DD limits the days. Read only; nothing here can change data.
 // ---------------------------------------------------------------------------
 const EXCEL_KEY_PROP = 'EXCEL_KEY';
-const EXCEL_TABLES = ['Timesheets', 'TimesheetShifts', 'TimesheetTasks'];
+const EXCEL_TABLES = ['Payroll', 'Timesheets', 'TimesheetShifts', 'TimesheetTasks'];
+const PAYROLL_SHIFT_COLUMNS = 3; // shifts 1 to 3 get their own columns; any more go in ExtraShifts
+const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
 function excelKey_() { return PropertiesService.getScriptProperties().getProperty(EXCEL_KEY_PROP) || ''; }
 
@@ -1439,18 +1441,66 @@ function sameText_(a, b) {
   return diff === 0;
 }
 
+/** Excel shows people by name, never by email. Current names come from Users; the name saved with the day is the fallback. */
+function excelNames_() {
+  const names = {};
+  readTable_('Users').forEach(u => { if (String(u.UserEmail || '').trim()) names[String(u.UserEmail).toLowerCase()] = displayName_(u); });
+  return names;
+}
+
+function excelCell_(col, v) {
+  if (v instanceof Date) return col === 'WorkDate' ? Utilities.formatDate(v, tz_(), 'yyyy-MM-dd')
+    : (col === 'StartTime' || col === 'FinishTime') ? Utilities.formatDate(v, tz_(), 'HH:mm') : v.toISOString();
+  if (col === 'Edited') return toBool_(v) ? 'TRUE' : 'FALSE';
+  return v === null || v === undefined ? '' : v;
+}
+
+/** The rows of a Time Sheets tab as plain objects (dates and times as text), people by name. */
+function excelRows_(table, from, to, names) {
+  const sh = ssFor_(table).getSheetByName(table);
+  return (sh ? readSheetObjects_(sh) : []).map(r => {
+    const o = {};
+    SCHEMA[table].forEach(h => { o[h] = excelCell_(h, r[h]); });
+    const email = String(o.UserEmail || '').toLowerCase();
+    o.Name = names[email] || o.UserName || email.split('@')[0];
+    o.TimesheetID = o.Name + ' ' + o.WorkDate;
+    if (o.ShiftID !== undefined) o.ShiftID = o.TimesheetID + ' shift ' + o.ShiftNumber;
+    if (o.TaskLineID !== undefined) o.TaskLineID = o.TimesheetID + ' task ' + o.LineNumber;
+    return o;
+  }).filter(o => (!from || o.WorkDate >= from) && (!to || o.WorkDate <= to));
+}
+
 function excelCsv_(table, from, to) {
   if (EXCEL_TABLES.indexOf(table) === -1) throw new Error('Unknown table.');
-  const sh = ssFor_(table).getSheetByName(table);
-  const headers = SCHEMA[table];
-  const fmt = (col, v) => {
-    if (v instanceof Date) return col === 'WorkDate' ? Utilities.formatDate(v, tz_(), 'yyyy-MM-dd')
-      : (col === 'StartTime' || col === 'FinishTime') ? Utilities.formatDate(v, tz_(), 'HH:mm') : v.toISOString();
-    if (col === 'Edited') return toBool_(v) ? 'TRUE' : 'FALSE';
-    return v === null || v === undefined ? '' : v;
-  };
-  const rows = (sh ? readSheetObjects_(sh) : []).map(r => headers.map(h => fmt(h, r[h])))
-    .filter(r => { const d = String(r[headers.indexOf('WorkDate')]); return (!from || d >= from) && (!to || d <= to); });
+  const names = excelNames_();
+  if (table === 'Payroll') return payrollCsv_(from, to, names);
+  const headers = SCHEMA[table].filter(h => h !== 'UserName').map(h => (h === 'UserEmail' ? 'Name' : h));
+  return toCsv_(headers, excelRows_(table, from, to, names).map(o => headers.map(h => o[h])));
+}
+
+/** One row per person per day with the shifts and tasks alongside, ready for timecards. */
+function payrollCsv_(from, to, names) {
+  const days = excelRows_('Timesheets', from, to, names);
+  const shifts = excelRows_('TimesheetShifts', from, to, names);
+  const tasks = excelRows_('TimesheetTasks', from, to, names);
+  const headers = ['Name', 'WorkDate', 'Weekday', 'LeaveType', 'LeaveDays'];
+  for (let i = 1; i <= PAYROLL_SHIFT_COLUMNS; i++) headers.push('Shift' + i + 'Start', 'Shift' + i + 'Finish', 'Shift' + i + 'BreakMin');
+  headers.push('ExtraShifts', 'TotalBreakMin', 'WorkedHours', 'AllocatedHours', 'Tasks', 'Comment', 'Warnings', 'Edited', 'EditCount', 'LastEditedAt', 'EntryStatus', 'LateReason');
+  days.sort((a, b) => String(a.Name).localeCompare(String(b.Name)) || String(a.WorkDate).localeCompare(String(b.WorkDate)));
+  const rows = days.map(d => {
+    const mine = shifts.filter(s => s.TimesheetID === d.TimesheetID).sort((a, b) => a.ShiftNumber - b.ShiftNumber);
+    const out = [d.Name, d.WorkDate, WEEKDAYS[new Date(d.WorkDate + 'T00:00:00Z').getUTCDay()], d.LeaveType, d.LeaveDays];
+    for (let i = 0; i < PAYROLL_SHIFT_COLUMNS; i++) {
+      const s = mine[i];
+      out.push(s ? s.StartTime : '', s ? s.FinishTime : '', s ? s.BreakMinutes : '');
+    }
+    out.push(mine.slice(PAYROLL_SHIFT_COLUMNS).map(s => s.StartTime + '-' + s.FinishTime + ' (break ' + s.BreakMinutes + ' min)').join('; '));
+    out.push(mine.reduce((a, s) => a + Number(s.BreakMinutes || 0), 0), d.WorkedHours, d.AllocatedHours);
+    out.push(tasks.filter(t => t.TimesheetID === d.TimesheetID).sort((a, b) => a.LineNumber - b.LineNumber)
+      .map(t => t.Task + (t.Block ? ' (' + t.Block + ')' : '') + ' ' + t.Hours + 'h').join('; '));
+    out.push(d.Comment, d.Warnings, d.Edited, d.EditCount, d.LastEditedAt, d.EntryStatus, d.LateReason);
+    return out;
+  });
   return toCsv_(headers, rows);
 }
 

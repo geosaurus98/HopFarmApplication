@@ -209,3 +209,12 @@ Keep the addresses private: anyone who has one can read the timesheets. To cut o
 run the menu item again and choose **Yes** to make a new key; old addresses stop working
 and the new ones must be pasted into Excel. The feed is read only and serves only the three
 Time Sheets tabs.
+
+**The four addresses.** The menu item now shows four: `Payroll`, `Timesheets`,
+`TimesheetShifts` and `TimesheetTasks`. `Payroll` is the one to start with: one row per
+person per day, with the date, weekday, leave, up to three shifts (start, finish, break),
+total break, worked and allocated hours, the tasks written out
+("Weed Spraying (All) 6h; Cleaning (Kiln 1) 4h"), comment, warnings and the
+edited / late-entry flags. The other three are the raw tables for anyone who wants to join
+them. People appear by **name** in every address, never by email (the name is the person's
+current name in Users). Sorted by name, then date. Add `&from=` and `&to=` to limit the days.
