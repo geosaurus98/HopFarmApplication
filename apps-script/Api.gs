@@ -74,7 +74,7 @@ function doPost(e) {
       case 'timesheetSave': return json_(Object.assign({ ok: true }, tsSave_(user, body.day || {})));
       case 'timesheetClear': return json_(Object.assign({ ok: true }, tsClear_(user, body)));
       case 'timesheetList': return json_(Object.assign({ ok: true }, tsList_(user, body)));
-      case 'hsList': return json_({ ok: true, reports: hsList_(user, body) });
+      case 'hsList': return json_({ ok: true, reports: hsList_(user, body), can: hsRoles_(user) });
       case 'listUsers': return json_({ ok: true, users: requireOwner_(user) && readTable_('Users').map(adminUser_) });
       case 'saveUser': return json_(Object.assign({ ok: true }, saveUser_(user, body.user || {}, !!body.isNew)));
       default: throw new Error('Unknown action');
@@ -538,6 +538,23 @@ function hsReviewHazard_(user, body) {
 }
 
 /**
+ * Who may do what on accident page 2. The General Manager and the Health & Safety Manager are named in
+ * Settings (HsGeneralManager, HsSafetyManager: a login email or full name). They sign off and mark actions
+ * complete; only the General Manager reopens. While none is named, any Admin (and, to reopen, any Owner) can.
+ */
+function hsRoles_(user) {
+  const me = String(user.UserEmail || '').toLowerCase(), name = displayName_(user).toLowerCase();
+  const named = key => parseNameList_(setting_(key));
+  const is = list => list.indexOf(me) !== -1 || list.indexOf(name) !== -1;
+  const gm = named('HsGeneralManager'), hsm = named('HsSafetyManager');
+  return {
+    manager: (gm.length || hsm.length) ? (is(gm) || is(hsm)) : isAdmin_(user),
+    gm: gm.length ? is(gm) : normalizeRole_(user.Role) === 'Owner'
+  };
+}
+function parseNameList_(v) { return String(v || '').split(/[,;|\n]/).map(x => x.trim().toLowerCase()).filter(Boolean); }
+
+/**
  * Accident report page 2 (supervisor / H&S / general manager): an Admin or Owner records the review, the
  * corrective actions and the sign-off. Saving moves the report to "In review"; closing needs every action
  * done and the questions answered; closed reports can be reopened.
@@ -556,6 +573,7 @@ function hsAccidentReview_(user, body) {
     const by = displayName_(user), today = isoDate_(new Date());
     if (body.reopen) {
       if (rep.Status !== 'Closed') throw new Error('This report is not closed.');
+      if (!hsRoles_(user).gm) throw new Error('Only the General Manager can reopen a closed report.');
       rep.Status = 'In review';
       d.review = Object.assign(d.review || {}, { reopenedBy: by, reopenedOn: today });
       rep.Details = JSON.stringify(d); reports.touch(rep); reports.flush();
@@ -565,7 +583,15 @@ function hsAccidentReview_(user, body) {
     const actions = (Array.isArray(body.actions) ? body.actions : []).slice(0, 15).map(a => ({
       action: hsText_(a && a.action, 500, '', false), person: hsText_(a && a.person, 100, '', false),
       due: date(a && a.due), done: date(a && a.done) })).filter(a => a.action || a.person || a.due || a.done);
+    const roles = hsRoles_(user);
+    const before = ((d.review && d.review.actions) || []);
+    actions.forEach((a, i) => {
+      if ((a.done || '') !== ((before[i] && before[i].done) || '') && !roles.manager) {
+        throw new Error('Only the General Manager or the Health & Safety Manager can mark an action complete.');
+      }
+    });
     const review = {
+      notifiedOn: date(body.notifiedOn), notifyRef: hsText_(body.notifyRef, 100, '', false),
       newRisk: ['Yes', 'No'].indexOf(String(body.newRisk)) !== -1 ? String(body.newRisk) : '',
       investigation: ['Yes', 'No'].indexOf(String(body.investigation)) !== -1 ? String(body.investigation) : '',
       notifiable: ['Yes', 'No'].indexOf(String(body.notifiable)) !== -1 ? String(body.notifiable) : '',
@@ -573,9 +599,11 @@ function hsAccidentReview_(user, body) {
       gmComments: hsText_(body.gmComments, 2000, '', false), hsComments: hsText_(body.hsComments, 2000, '', false),
       signedPosition: hsText_(body.signedPosition, 100, '', false), updatedBy: by, updatedOn: today };
     if (body.close) {
+      if (!roles.manager) throw new Error('Only the General Manager or the Health & Safety Manager can sign off and close a report.');
       yn(review.newRisk, 'Answer: has a new significant risk been identified?');
       yn(review.investigation, 'Answer: is a formal investigation needed?');
       yn(review.notifiable, 'Answer: is it notifiable to WorkSafe?');
+      if (review.notifiable === 'Yes' && (!review.notifiedOn || !review.notifyRef)) throw new Error('WorkSafe was notified: enter the date and the reference number.');
       if (actions.some(a => a.action && !a.person)) throw new Error('Every corrective action needs a responsible person.');
       if (actions.some(a => a.action && !a.done)) throw new Error('Every corrective action must be marked complete (with its completion date) before the report can be closed.');
       if (!review.signedPosition) throw new Error('Enter your position to sign off.');

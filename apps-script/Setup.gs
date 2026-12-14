@@ -1389,6 +1389,8 @@ const TS_LEAVE_DEFAULT = ['Annual Leave', 'Alternative Leave', 'Sick Leave', 'St
 const SETTING_DEFAULTS = [
   { Key: 'ExportEmails', Value: '', Description: 'Who receives emailed exports (comma separated). Blank = growing@ and jason@nelsonlakeshops.nz (a TEST server emails only the script owner).' },
   { Key: 'HsReportEmails', Value: 'admin@nelsonlakeshops.nz', Description: 'Health & Safety reports (near-miss, accident, hazard, observation) are emailed here straight away.' },
+  { Key: 'HsGeneralManager', Value: '', Description: 'Who is the General Manager for Health & Safety sign-off: their login email or full name. Only they can reopen a closed accident report. While blank, any Owner can.' },
+  { Key: 'HsSafetyManager', Value: '', Description: 'Who is the Health & Safety Manager (Ewan Morrell): their login email or full name. With the General Manager they sign off accident reports and mark actions complete. While both are blank, any Admin can.' },
   { Key: 'HsNoticeEmails', Value: 'jason@nelsonlakeshops.nz', Description: 'Also told that a Health & Safety report was made (add Richard here).' },
   { Key: 'EmailReporter', Value: 'FALSE', Description: 'TRUE = email the person who made a report a copy.' },
   { Key: 'AllowAnonymousReports', Value: 'FALSE', Description: 'TRUE = near-miss and observation forms may be sent without a name.' },

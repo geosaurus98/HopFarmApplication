@@ -1211,6 +1211,27 @@ test('Accident page 2: admins review, close needs everything done, reopen, 4-wee
   assert.equal(g.post({ action: 'hsAccidentReview', ...ADMIN, reportId: 'acc-p2', reopen: true }).status, 'In review');
   const listed = g.post({ action: 'hsList', ...ADMIN }).reports.find((x) => x.id === 'acc-p2');
   assert.equal(listed.details.review.investigation, 'Yes');
+  // Named people: only they sign off and mark actions complete; only the General Manager reopens.
+  g.gs.setupHopFarmWorkbook();
+  const setSetting = (key, value) => { const d = g.setup.sheets.Settings.data; d[d.findIndex((x) => x[0] === key)][1] = value; };
+  const BEA = { login: 'bea', code: '555000' }; // an Admin, not the Owner
+  assert.equal(g.post({ action: 'hsList', ...BEA }).can.manager, true, 'anyone admin until people are named');
+  setSetting('HsSafetyManager', 'Bea Boss'); setSetting('HsGeneralManager', 'admin@farm.nz');
+  assert.equal(g.post({ action: 'hsList', ...BEA }).can.gm, false);
+  g.post({ action: 'hsReport', ...COL, report: { type: 'accident', reportId: 'acc-p3', eventDate: new Date().toISOString(), location: 'Yard', site: 'Main farm',
+    people: 'Al', who: 'Employee', what: 'Slip', severity: 'First aid', treatment: 'First aid', treatmentDetails: 'x', treatedBy: 'Bea' } });
+  const full = { reportId: 'acc-p3', newRisk: 'No', investigation: 'No', notifiable: 'Yes', actions: [{ action: 'Mop', person: 'Cole', due: '2026-12-20', done: '2026-12-19' }], signedPosition: 'H&S Manager' };
+  setSetting('HsSafetyManager', 'someone.else@farm.nz'); setSetting('HsGeneralManager', '');
+  assert.match(g.post({ action: 'hsAccidentReview', ...BEA, ...full }).error, /mark an action complete/);
+  setSetting('HsSafetyManager', 'Bea Boss');
+  assert.equal(g.post({ action: 'hsAccidentReview', ...BEA, ...full }).ok, true, 'the H&S manager marks it done');
+  assert.match(g.post({ action: 'hsAccidentReview', ...BEA, ...full, close: true }).error, /date and the reference/);
+  const closed = g.post({ action: 'hsAccidentReview', ...BEA, ...full, close: true, notifiedOn: '2026-12-15', notifyRef: 'WS-123' });
+  assert.equal(closed.status, 'Closed');
+  assert.equal(closed.review.notifyRef, 'WS-123');
+  assert.match(g.post({ action: 'hsAccidentReview', ...BEA, reportId: 'acc-p3', reopen: true }).error, /Only the General Manager/);
+  setSetting('HsGeneralManager', 'admin@farm.nz');
+  assert.equal(g.post({ action: 'hsAccidentReview', ...ADMIN, reportId: 'acc-p3', reopen: true }).status, 'In review');
   // Open for over four weeks: Needs Attention.
   g.post({ action: 'hsReport', ...COL, report: { type: 'accident', reportId: 'acc-old', eventDate: new Date().toISOString(), location: 'Yard', site: 'Main farm',
     people: 'Al', who: 'Employee', what: 'Slip', severity: 'First aid', treatment: 'First aid', treatmentDetails: 'x', treatedBy: 'Bea' } });

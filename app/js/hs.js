@@ -255,13 +255,14 @@ export async function flushHsReports() {
 const TYPE_LABEL = { 'near-miss': 'Near-miss', observation: 'Safety observation', hazard: 'New hazard', accident: 'Accident / incident' };
 const when = (v) => { const d = new Date(v); return isNaN(d.getTime()) ? String(v || '') : d.toLocaleString('en-NZ', { dateStyle: 'medium', timeStyle: 'short' }); };
 let listCache = [];
+let listCan = { manager: true, gm: true }; // what this person may do on page 2 (from the server)
 
 export async function viewHsReports() {
   if (!ctx.session() || !L.isAdminRole(ctx.session().user.Role)) return ctx.go('#/hs');
   const list = h('div', { id: 'hsReports' }, h('p', { class: 'muted' }, 'Loading…'));
   mount(ctx.main(), h('h1', {}, 'H&S Reports'), list);
   try {
-    listCache = (await api('hsList')).reports;
+    const res = await api('hsList'); listCache = res.reports; if (res.can) listCan = res.can;
   } catch (e) {
     list.replaceChildren(h('p', { class: 'error' }, e instanceof OfflineError ? 'You need internet to see the reports.' : e.message));
     return;
@@ -294,7 +295,7 @@ const line = (label, value) => h('tr', {}, h('th', {}, label), h('td', {}, value
 
 export async function viewHsReport(id) {
   if (!ctx.session() || !L.isAdminRole(ctx.session().user.Role)) return ctx.go('#/hs');
-  if (!listCache.length) { try { listCache = (await api('hsList')).reports; } catch (e) { return ctx.go('#/hs/reports'); } }
+  if (!listCache.length) { try { const res = await api('hsList'); listCache = res.reports; if (res.can) listCan = res.can; } catch (e) { return ctx.go('#/hs/reports'); } }
   const r = listCache.find((x) => x.id === id);
   if (!r) return ctx.go('#/hs/reports');
   const d = r.details;
@@ -314,7 +315,7 @@ export async function viewHsReport(id) {
   }
   if (r.type === 'accident' && d.review) {
     const v = d.review;
-    rows.push(line('PAGE 2 · New significant risk identified', v.newRisk), line('Formal investigation needed', v.investigation), line('Notifiable to WorkSafe', v.notifiable),
+    rows.push(line('PAGE 2 · New significant risk identified', v.newRisk), line('Formal investigation needed', v.investigation), line('Notifiable to WorkSafe', v.notifiable === 'Yes' ? `Yes. Notified ${v.notifiedOn || '—'}, reference ${v.notifyRef || '—'}` : v.notifiable),
       line('Actions to prevent it happening again', v.preventActions),
       line('Corrective actions', (v.actions || []).map((a) => `${a.action} — ${a.person || 'no one'}; due ${a.due || '—'}; ${a.done ? `done ${a.done}` : 'not done'}`)),
       line('General manager comments', v.gmComments), line('Health and Safety comments', v.hsComments),
@@ -362,10 +363,17 @@ function accidentPage2(r) {
   const prevent = area('p2Prevent', v.preventActions);
   const gm = area('p2Gm', v.gmComments, 2);
   const hsc = area('p2Hs', v.hsComments, 2);
+  const notifiedOn = h('input', { id: 'p2NotifiedOn', type: 'date', value: v.notifiedOn || '', disabled: closed });
+  const notifyRef = h('input', { id: 'p2NotifyRef', type: 'text', placeholder: 'WorkSafe reference number', value: v.notifyRef || '', disabled: closed });
+  const worksafe = h('div', { id: 'p2WorkSafe', class: 'review-sub' },
+    h('p', { class: 'small' }, 'Fatality or serious harm: call WorkSafe straight away on 0800 030 040. Otherwise notify at worksafe.govt.nz.'),
+    field('Date WorkSafe was notified', notifiedOn), field('WorkSafe reference', notifyRef));
+  const syncWorksafe = () => { worksafe.hidden = picked(notifiable, 'notifiable')[0] !== 'Yes'; };
+  notifiable.addEventListener('change', syncWorksafe); syncWorksafe();
   const position = h('input', { id: 'p2Position', type: 'text', placeholder: 'e.g. General Manager', value: v.signedPosition || '', disabled: closed });
   const body = h('tbody', {});
   const addRow = (a = {}) => {
-    const mk = (cls, type, val, ph) => h('input', { class: cls, type, value: val || '', placeholder: ph || '', disabled: closed });
+    const mk = (cls, type, val, ph) => h('input', { class: cls, type, value: val || '', placeholder: ph || '', disabled: closed || (cls === 'p2-done' && !listCan.manager) });
     body.append(h('tr', {}, h('td', {}, mk('p2-action', 'text', a.action, 'Action')), h('td', {}, mk('p2-person', 'text', a.person, 'Who')),
       h('td', {}, mk('p2-due', 'date', a.due)), h('td', {}, mk('p2-done', 'date', a.done))));
   };
@@ -373,7 +381,7 @@ function accidentPage2(r) {
   const msg = h('p', { class: 'error', role: 'alert', id: 'p2Msg' });
   const collect = (close) => ({
     reportId: r.id, close, newRisk: picked(newRisk, 'newRisk')[0] || '', investigation: picked(investigation, 'investigation')[0] || '',
-    notifiable: picked(notifiable, 'notifiable')[0] || '', preventActions: prevent.value, gmComments: gm.value, hsComments: hsc.value, signedPosition: position.value,
+    notifiable: picked(notifiable, 'notifiable')[0] || '', preventActions: prevent.value, gmComments: gm.value, hsComments: hsc.value, signedPosition: position.value, notifiedOn: notifiedOn.value, notifyRef: notifyRef.value,
     actions: [...body.querySelectorAll('tr')].map((tr) => ({ action: tr.querySelector('.p2-action').value, person: tr.querySelector('.p2-person').value,
       due: tr.querySelector('.p2-due').value, done: tr.querySelector('.p2-done').value })),
   });
@@ -392,21 +400,22 @@ function accidentPage2(r) {
     d.majorInjury ? h('p', { class: 'warning' }, 'Major injury: a formal investigation is required.') : null,
     field('Has a new significant risk been identified?', newRisk, { hint: 'If yes: a formal investigation, a Risk Identification Form with controls, and add it to the Hazard Register.' }),
     field('Formal investigation needed?', investigation),
-    field('Notifiable to WorkSafe?', notifiable, { hint: 'A fatality: call WorkSafe straight away. Otherwise notify on their website.' }),
+    field('Notifiable to WorkSafe?', notifiable), worksafe,
     field('Actions required to prevent it happening again', prevent),
     h('h3', {}, 'Corrective actions'),
     h('div', { class: 'table-wrap' }, h('table', { class: 'p2-table' },
       h('thead', {}, h('tr', {}, ['Action', 'Responsible person', 'Complete by', 'Done on'].map((t) => h('th', {}, t)))), body)),
     closed ? null : h('button', { class: 'btn secondary', type: 'button', id: 'p2AddRow', onclick: () => addRow() }, '+ Add action'),
     field('General manager comments', gm), field('Health and Safety comments', hsc),
-    field('Your position (to sign off)', position),
+    listCan.manager ? field('Your position (to sign off)', position)
+      : h('p', { class: 'muted small', id: 'p2NoSignOff' }, 'Only the General Manager or the Health & Safety Manager can mark actions complete and sign off. You can still save your changes.'),
     closed ? h('p', { class: 'muted' }, `Signed off by ${v.signedBy}, ${v.signedPosition}, ${v.signedOn}. This report is closed.`) : null,
     msg,
     h('div', { class: 'row end' },
       closed
-        ? h('button', { class: 'btn secondary', type: 'button', id: 'p2Reopen', onclick: () => send({ reportId: r.id, reopen: true }, 'Report reopened.') }, 'Reopen report')
+        ? (listCan.gm ? h('button', { class: 'btn secondary', type: 'button', id: 'p2Reopen', onclick: () => send({ reportId: r.id, reopen: true }, 'Report reopened.') }, 'Reopen report') : h('span', { class: 'muted small' }, 'Only the General Manager can reopen this report.'))
         : [h('button', { class: 'btn secondary', type: 'button', id: 'p2Save', onclick: () => send(collect(false), 'Page 2 saved.') }, 'Save'),
-          h('button', { class: 'btn primary', type: 'button', id: 'p2Close', onclick: () => send(collect(true), 'Report closed and signed off.') }, 'Sign off and close')]));
+          listCan.manager ? h('button', { class: 'btn primary', type: 'button', id: 'p2Close', onclick: () => send(collect(true), 'Report closed and signed off.') }, 'Sign off and close') : null]));
 }
 
 /** Admin or owner: approve a reported hazard onto the register (with the controlled rating) or decline it. */
