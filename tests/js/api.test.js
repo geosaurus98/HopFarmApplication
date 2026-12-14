@@ -1107,7 +1107,7 @@ test('H&S accident report: validated, flagged when late or major, emailed, and l
   assert.deepEqual(d.immediateCauses, ['Fatigue']);
   assert.equal(d.late, false);
   assert.equal(d.majorInjury, false);
-  assert.match(g.mail.sent[0].body, /2 mark\(s\) on the body diagram/);
+  assert.match(g.mail.sent[0].body, /2 mark\(s\) on the body \(see the picture\): 1\) Left forearm \/ hand \(front view\); 2\) Head \/ face \(front view\)/);
   const png = Buffer.from(g.mail.sent[0].inlineImages.bodyDiagram.bytes.map((b) => (b + 256) % 256));
   assert.equal(png.slice(1, 4).toString(), 'PNG');
   assert.match(g.mail.sent[0].htmlBody, /cid:bodyDiagram/);

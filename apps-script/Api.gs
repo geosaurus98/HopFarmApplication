@@ -311,6 +311,19 @@ function hsReport_(user, r) {
   return { recorded: true, number: saved.ReportNumber, emailed: emailed };
 }
 
+/** Says in words where a mark on the body diagram is, e.g. "Right upper arm (front view)". Left and right are the person's own. */
+function bodyPlace_(m) {
+  const x = Number(m.x), y = Number(m.y), back = m.view === 'back';
+  // The picture is seen from the front, so the image's left side is the person's right; from behind it is their left.
+  const side = (x < 50) !== back ? 'right' : 'left';
+  let part;
+  if (y < 13) part = back ? 'back of head' : 'head / face';
+  else if (y < 46 && (x < 32 || x > 68)) part = y < 30 ? side + ' upper arm' : side + ' forearm / hand';
+  else if (y < 46) part = back ? (y < 24 ? 'upper back' : y < 35 ? 'middle back' : 'lower back') : (y < 24 ? 'chest' : y < 35 ? 'stomach' : 'hip / groin');
+  else part = side + (y < 62 ? ' thigh' : y < 74 ? ' knee' : y < 90 ? (back ? ' calf' : ' shin') : ' ankle / foot');
+  return part.charAt(0).toUpperCase() + part.slice(1) + ' (' + (back ? 'back' : 'front') + ' view)';
+}
+
 /**
  * Draws the front and back of a person (left and right) with a red dot for each mark and returns the
  * PNG as signed bytes. Written by hand because Apps Script cannot turn an SVG into a picture.
@@ -379,7 +392,7 @@ function hsEmail_(type, rec, d, user) {
       'Location: ' + rec.Location, ''];
     Object.keys(d).forEach(k => {
       const v = d[k];
-      lines.push(k + ': ' + (k === 'bodyMarks' ? v.length + ' mark(s) on the body diagram: ' + v.map(m => m.view + ' ' + m.x + ',' + m.y).join('; ')
+      lines.push(k + ': ' + (k === 'bodyMarks' ? v.length + ' mark(s) on the body (see the picture): ' + v.map((m, i) => (i + 1) + ') ' + bodyPlace_(m)).join('; ')
         : Array.isArray(v) ? v.join(', ') : v));
     });
     const message = { to: [...new Set(to)].join(','), subject: (environment_() === 'TEST' ? '[TEST] ' : '') + type.label + ' ' + rec.ReportNumber,
