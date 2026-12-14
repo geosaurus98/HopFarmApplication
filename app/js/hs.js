@@ -3,7 +3,7 @@
 import * as db from './db.js';
 import * as L from './logic.js';
 import { api, OfflineError, AuthError } from './sync.js';
-import { h, mount, toast, field, guarded } from './ui.js';
+import { h, mount, toast, field, guarded, confirmDialog } from './ui.js';
 
 let ctx;
 export function initHs(context) { ctx = context; }
@@ -459,3 +459,50 @@ function reviewPanel(r) {
       h('button', { class: 'btn secondary', type: 'button', id: 'rvDecline', onclick: () => decide('decline') }, 'Decline'),
       h('button', { class: 'btn primary', type: 'button', id: 'rvApprove', onclick: () => decide('approve') }, 'Approve')));
 }
+
+// ---------------------------------------------------------------------------
+// Meeting minutes (admins): previous Health & Safety meetings, each with a link to the minutes.
+// ---------------------------------------------------------------------------
+export async function viewHsMeetings() {
+  if (!ctx.session() || !L.isAdminRole(ctx.session().user.Role)) return ctx.go('#/hs');
+  const list = h('div', { id: 'meetingList' }, h('p', { class: 'muted' }, 'Loading…'));
+  const msg = h('p', { class: 'error', role: 'alert', id: 'meetingMsg' });
+  let editing = null;
+  const date = h('input', { id: 'mtDate', type: 'date' });
+  const title = h('input', { id: 'mtTitle', type: 'text', placeholder: 'e.g. Monthly H&S meeting' });
+  const link = h('input', { id: 'mtLink', type: 'url', placeholder: 'https://… (link to the minutes PDF)' });
+  const notes = h('textarea', { id: 'mtNotes', rows: 2, placeholder: 'Notes (optional)' });
+  const heading = h('h2', {}, 'Add a meeting');
+  const saveBtn = h('button', { class: 'btn primary', type: 'submit', id: 'mtSave' }, 'Save meeting');
+  const cancel = h('button', { class: 'btn secondary', type: 'button', id: 'mtCancel', hidden: true }, 'Cancel');
+  const reset = () => { editing = null; date.value = ''; title.value = ''; link.value = ''; notes.value = ''; heading.textContent = 'Add a meeting'; cancel.hidden = true; };
+  cancel.addEventListener('click', reset);
+  let meetings = [];
+  const draw = () => {
+    list.replaceChildren(meetings.length ? h('div', { class: 'report-list' }, meetings.map((m) => h('div', { class: 'report-row', dataset: { id: m.id } },
+      h('strong', {}, m.title), ' ', h('span', { class: 'muted small' }, fmtDay(m.date)),
+      m.notes ? h('div', { class: 'small' }, m.notes) : null,
+      h('div', { class: 'row wrap' },
+        m.link ? h('a', { class: 'btn secondary small', href: m.link, target: '_blank', rel: 'noopener' }, 'Open minutes') : h('span', { class: 'muted small' }, 'No link yet'),
+        h('button', { class: 'btn secondary small', type: 'button', dataset: { edit: m.id }, onclick: () => { editing = m; date.value = m.date; title.value = m.title; link.value = m.link || ''; notes.value = m.notes || ''; heading.textContent = 'Change this meeting'; cancel.hidden = false; window.scrollTo({ top: 0 }); } }, 'Edit'),
+        h('button', { class: 'btn secondary small', type: 'button', dataset: { remove: m.id }, onclick: () => remove(m) }, 'Remove'))))) : h('p', { class: 'muted' }, 'No meetings recorded yet.'));
+  };
+  const load = async () => {
+    try { meetings = (await api('hsMeetings')).meetings; draw(); } catch (e) { list.replaceChildren(h('p', { class: 'error' }, e instanceof OfflineError ? 'You need internet to see the meetings.' : e.message)); }
+  };
+  async function remove(m) {
+    if (!(await confirmDialog('Remove this meeting?', `${m.title} will be taken off the list.`, { ok: 'Remove', danger: true }))) return;
+    try { await api('hsMeetingSave', { id: m.id, remove: true }); toast('Removed.', 'ok'); await load(); } catch (e) { msg.textContent = e.message; }
+  }
+  const form = h('form', { class: 'card', id: 'meetingForm', onsubmit: guarded(async (e) => {
+    e.preventDefault(); msg.textContent = '';
+    try {
+      await api('hsMeetingSave', { id: editing ? editing.id : '', date: date.value, title: title.value, link: link.value, notes: notes.value });
+      toast('Meeting saved.', 'saved'); reset(); await load();
+    } catch (err) { msg.textContent = err instanceof OfflineError ? 'You need internet to save a meeting.' : err.message; }
+  }) }, heading, field('Meeting date', date), field('Title', title), field('Link to the minutes', link, { hint: 'Put the PDF in Drive or OneDrive and paste its share link here.' }), field('Notes', notes), msg,
+  h('div', { class: 'row end' }, cancel, saveBtn));
+  mount(ctx.main(), h('h1', {}, 'H&S Meeting Minutes'), form, h('h2', {}, 'Previous meetings'), list);
+  await load();
+}
+const fmtDay = (iso) => { const d = new Date(`${iso}T00:00:00Z`); return isNaN(d.getTime()) ? String(iso || '') : d.toLocaleDateString('en-NZ', { dateStyle: 'medium', timeZone: 'UTC' }); };

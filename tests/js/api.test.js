@@ -1252,6 +1252,26 @@ test('Near-miss: admins mark it reviewed', () => {
   assert.equal(g.post({ action: 'hsMarkReviewed', ...ADMIN, reportId: 'nope' }).ok, false);
 });
 
+test('H&S meeting minutes: admins add, change and remove; users cannot see them', () => {
+  const g = createSeededGas({ split: true });
+  assert.equal(g.post({ action: 'hsMeetings', ...COL }).ok, false);
+  assert.deepEqual(g.post({ action: 'hsMeetings', ...ADMIN }).meetings, []);
+  assert.match(g.post({ action: 'hsMeetingSave', ...ADMIN, date: '', title: 'x' }).error, /meeting date/);
+  assert.match(g.post({ action: 'hsMeetingSave', ...ADMIN, date: '2026-12-02', title: '' }).error, /title/);
+  assert.match(g.post({ action: 'hsMeetingSave', ...ADMIN, date: '2026-12-02', title: 'Dec', link: 'ftp://x' }).error, /https/);
+  assert.equal(g.post({ action: 'hsMeetingSave', ...COL, date: '2026-12-02', title: 'Dec' }).ok, false);
+  const a = g.post({ action: 'hsMeetingSave', ...ADMIN, date: '2026-11-04', title: 'November meeting', link: 'https://drive.example/nov' });
+  const b = g.post({ action: 'hsMeetingSave', ...ADMIN, date: '2026-12-02', title: 'December meeting', notes: 'Minutes to follow' });
+  assert.equal(a.ok && b.ok, true);
+  let list = g.post({ action: 'hsMeetings', ...ADMIN }).meetings;
+  assert.deepEqual(list.map((m) => m.title), ['December meeting', 'November meeting'], 'newest first');
+  assert.equal(list[1].date, '2026-11-04');
+  assert.equal(g.post({ action: 'hsMeetingSave', ...ADMIN, id: b.id, date: '2026-12-02', title: 'December H&S meeting', link: 'https://drive.example/dec' }).ok, true);
+  assert.equal(g.post({ action: 'hsMeetingSave', ...ADMIN, id: a.id, remove: true }).removed, true);
+  list = g.post({ action: 'hsMeetings', ...ADMIN }).meetings;
+  assert.deepEqual(list.map((m) => [m.title, m.link]), [['December H&S meeting', 'https://drive.example/dec']]);
+});
+
 test('Policies: seeded with the 14, read records per version, visitors see two, admins see who has read', () => {
   const g = createSeededGas({ split: true });
   g.gs.setupHopFarmWorkbook();

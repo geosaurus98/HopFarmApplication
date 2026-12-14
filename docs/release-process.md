@@ -297,3 +297,10 @@ They count in the badge on the Needs Attention tile like other warnings.
 
 - Server: paste the new `Api.gs` (new action `hsMarkReviewed`); publish a new version. No new tabs.
 - H&S Reports are in sections: **Open** (accidents, hazards waiting for approval) first, then **New** (near-miss and observation reports not yet looked at), **In progress** (accident page 2 saved), **Closed** (collapsed). An admin taps **Mark as reviewed** on a near-miss or observation to move it to Closed.
+
+## 1.27.0 / 1.28.0 (test site)
+
+- Server: paste the new `Setup.gs` and `Api.gs`; publish a new version; then run **Repair / extend workbook structure** (new tab `HsMeetings`, new Settings rows `HsGeneralManager` and `HsSafetyManager`).
+- **Settings to fill in** (Users & Setup sheet, Settings tab): `HsGeneralManager` = the General Manager's login email or full name; `HsSafetyManager` = Ewan Morrell's. Until they are filled in, any Admin can sign off accident reports and mark actions complete, and any Owner can reopen. Once set, only those two sign off and mark actions complete, and only the General Manager reopens.
+- Accident page 2 now asks for the WorkSafe date notified and reference when "notifiable" is Yes, and needs them to close.
+- H&S menu (admins): **Meeting minutes (admins)** lists previous meetings newest first (date, title, link to the minutes PDF, notes); admins add, edit and remove.

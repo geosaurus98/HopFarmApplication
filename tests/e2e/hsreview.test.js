@@ -53,6 +53,13 @@ test('accident page 2: save, cannot close until done, sign off, reopen', { timeo
     await page.click('#p2Reopen');
     await page.waitForSelector('#p2Close');
     assert.equal(g.table('HsReports', g.setup).find((x) => x.ReportID === 'acc-e2e').Status, 'In review');
+    // Meeting minutes: add one, see it listed.
+    await page.goto(`${url}/#/hs/meetings`);
+    await page.waitForSelector('#meetingForm');
+    await page.fill('#mtDate', '2026-12-02'); await page.fill('#mtTitle', 'December meeting'); await page.fill('#mtLink', 'https://example.com/minutes.pdf');
+    await page.click('#mtSave');
+    await page.waitForSelector('#meetingList .report-row');
+    assert.match(await page.textContent('#meetingList'), /December meeting/);
     assert.deepEqual(errors, []);
   } finally {
     await browser.close(); server.close();

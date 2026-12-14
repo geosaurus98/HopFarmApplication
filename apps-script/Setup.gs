@@ -27,6 +27,7 @@ const SCHEMA = {
   Policies: ['PolicyID', 'Title', 'Version', 'VersionDate', 'Group', 'Body', 'SortOrder', 'Active', 'VisitorVisible'],
   // Who has read which version of which policy.
   PolicyReads: ['ReadID', 'PolicyID', 'Version', 'UserEmail', 'UserName', 'ReadAt'],
+  HsMeetings: ['MeetingID', 'MeetingDate', 'Title', 'Link', 'Notes', 'AddedBy', 'AddedAt', 'Deleted'],
   Hazards: ['HazardID', 'Hazard', 'PotentialOutcome', 'Likelihood', 'Consequence', 'RiskRating', 'RiskColour', 'ControlMeasures',
     'LikelihoodWithControls', 'ConsequenceWithControls', 'RiskRatingWithControls', 'RiskColourWithControls', 'LastUpdate', 'NextReview', 'SourceReportID', 'Status'],
   // Health & Safety reports (near-miss, observation, hazard, accident). Details is the form's answers as JSON.
@@ -111,7 +112,7 @@ const LEAF_COLOUR_STEPS = 7;
 // written to that sheet; everything else stays in this (Mite Monitoring)
 // sheet. Until then, everything is in this sheet.
 // ---------------------------------------------------------------------------
-const SETUP_TABLES = ['Users', 'Devices', 'Visitors', 'Settings', 'HsReports', 'Hazards', 'Policies', 'PolicyReads', 'Timesheets', 'TimesheetShifts', 'TimesheetTasks', 'LeaveRequests', 'BlockVarieties', 'HelpReference'];
+const SETUP_TABLES = ['Users', 'Devices', 'Visitors', 'Settings', 'HsReports', 'Hazards', 'Policies', 'PolicyReads', 'HsMeetings', 'Timesheets', 'TimesheetShifts', 'TimesheetTasks', 'LeaveRequests', 'BlockVarieties', 'HelpReference'];
 const SETUP_SHEET_PROP = 'SETUP_SHEET_ID';
 const PLANT_TABLES = ['PlantChecks'];
 const PLANT_SHEET_PROP = 'PLANT_SHEET_ID';
@@ -151,7 +152,7 @@ function ssFor_(table) {
 
 const KEYS = {
   Users: 'UserEmail', BlockVarieties: 'BlockVarietyID', Samples: 'SampleID',
-  LeafAnalysis: 'LeafAnalysisID', AuditLog: 'AuditID', HelpReference: 'HelpID', PlantChecks: 'CheckID', Devices: 'DeviceID', Visitors: 'VisitorID', Settings: 'Key', HsReports: 'ReportID', Hazards: 'HazardID', Policies: 'PolicyID', PolicyReads: 'ReadID', Timesheets: 'TimesheetID', TimesheetShifts: 'ShiftID', TimesheetTasks: 'TaskLineID', LeaveRequests: 'LeaveID'
+  LeafAnalysis: 'LeafAnalysisID', AuditLog: 'AuditID', HelpReference: 'HelpID', PlantChecks: 'CheckID', Devices: 'DeviceID', Visitors: 'VisitorID', Settings: 'Key', HsReports: 'ReportID', Hazards: 'HazardID', Policies: 'PolicyID', PolicyReads: 'ReadID', HsMeetings: 'MeetingID', Timesheets: 'TimesheetID', TimesheetShifts: 'ShiftID', TimesheetTasks: 'TaskLineID', LeaveRequests: 'LeaveID'
 };
 
 const DATE_COLUMNS = ['CollectionDate', 'InspectionDate'];

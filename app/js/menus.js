@@ -9,7 +9,7 @@ import { viewPolicyList, viewPolicy, viewPolicyReads, unreadCount, refreshUnread
 import { viewHazardRegister, viewVisitorRegister } from './register.js';
 import { viewFortnight, viewDay } from './timesheets.js';
 import { viewLeave, viewLeaveForm } from './leave.js';
-import { viewHsForm, viewHsReports, viewHsReport, FORM_OF_PATH, flushHsReports } from './hs.js';
+import { viewHsForm, viewHsReports, viewHsReport, viewHsMeetings, FORM_OF_PATH, flushHsReports } from './hs.js';
 
 let ctx; // shared helpers from app.js: { main, go, session }
 export function initMenus(context) { ctx = context; }
@@ -46,6 +46,7 @@ export const menuRoutes = [
   [/^#\/hs\/policies-reads$/, viewPolicyReads],
   [/^#\/hs\/policy\/([\w-]+)$/, (id) => { if (!guard('Health & Safety')) viewPolicy(id); }],
   [/^#\/hs\/reports$/, viewHsReports],
+  [/^#\/hs\/meetings$/, viewHsMeetings],
   [/^#\/hs\/report\/([\w-]+)$/, viewHsReport],
   [/^#\/hs\/([\w-]+)$/, viewHsPage],
   [/^#\/timesheets$/, viewTimesheets],
@@ -93,7 +94,7 @@ function viewHs() {
       }
       return tile;
     })),
-    L.isAdminRole(ctx.session().user.Role) ? h('p', { class: 'center' }, h('a', { class: 'btn secondary', id: 'hsReportsLink', href: '#/hs/reports' }, 'Reports (admins)')) : null);
+    L.isAdminRole(ctx.session().user.Role) ? h('p', { class: 'center' }, h('a', { class: 'btn secondary', id: 'hsReportsLink', href: '#/hs/reports' }, 'Reports (admins)'), ' ', h('a', { class: 'btn secondary', id: 'hsMeetingsLink', href: '#/hs/meetings' }, 'Meeting minutes (admins)')) : null);
 }
 
 function viewHsPage(path) {

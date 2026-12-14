@@ -62,6 +62,8 @@ function doPost(e) {
       case 'hsConfig': return json_({ ok: true, allowAnonymous: settingBool_('AllowAnonymousReports') });
       case 'hsReport': return json_(Object.assign({ ok: true }, hsReport_(user, body.report || {})));
       case 'hsMarkReviewed': return json_(Object.assign({ ok: true }, hsMarkReviewed_(user, body)));
+      case 'hsMeetings': return json_({ ok: true, meetings: hsMeetings_(user) });
+      case 'hsMeetingSave': return json_(Object.assign({ ok: true }, hsMeetingSave_(user, body)));
       case 'hsAccidentReview': return json_(Object.assign({ ok: true }, hsAccidentReview_(user, body)));
       case 'hsReviewHazard': return json_(Object.assign({ ok: true }, hsReviewHazard_(user, body)));
       case 'policyRead': return json_(Object.assign({ ok: true }, policyRead_(user, body)));
@@ -635,6 +637,49 @@ function hsMarkReviewed_(user, body) {
     rep.Status = 'Reviewed';
     rep.Details = JSON.stringify(d); reports.touch(rep); reports.flush();
     return { status: 'Reviewed' };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/** Admins: previous Health & Safety meeting minutes, newest first. */
+function hsMeetings_(user) {
+  requireAdmin_(user);
+  if (!ssFor_('HsMeetings').getSheetByName('HsMeetings')) return [];
+  return readTable_('HsMeetings').filter(m => !toBool_(m.Deleted) && String(m.MeetingID || '').trim())
+    .map(m => ({ id: m.MeetingID, date: isoDate_(m.MeetingDate), title: m.Title, link: m.Link, notes: m.Notes, addedBy: m.AddedBy }))
+    .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
+}
+
+/** Admins add, change or remove a meeting record (the minutes are a link to the PDF, e.g. in Drive or OneDrive). */
+function hsMeetingSave_(user, body) {
+  requireAdmin_(user);
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    ensureSheet_(ssFor_('HsMeetings'), 'HsMeetings', SCHEMA.HsMeetings);
+    const meetings = openTable_('HsMeetings');
+    if (body.id) {
+      const m = meetings.get(String(body.id));
+      if (!m || toBool_(m.Deleted)) throw new Error('That meeting was not found.');
+      if (body.remove) { m.Deleted = true; meetings.touch(m); meetings.flush(); return { removed: true }; }
+    }
+    const date = String(body.date || '');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error('Choose the meeting date.');
+    const title = hsText_(body.title, 200, 'Enter a title for the meeting.', true);
+    const link = hsText_(body.link, 1000, '', false);
+    if (link && !/^https?:\/\//i.test(link)) throw new Error('The link must start with https://');
+    const notes = hsText_(body.notes, 2000, '', false);
+    if (body.id) {
+      const m = meetings.get(String(body.id));
+      m.MeetingDate = date; m.Title = title; m.Link = link; m.Notes = notes;
+      meetings.touch(m); meetings.flush();
+      return { id: m.MeetingID };
+    }
+    const id = Utilities.getUuid();
+    meetings.insert({ MeetingID: id, MeetingDate: date, Title: title, Link: link, Notes: notes, AddedBy: displayName_(user), AddedAt: new Date(), Deleted: '' });
+    meetings.flush();
+    return { id: id };
   } finally {
     lock.releaseLock();
   }
