@@ -117,7 +117,9 @@ export async function viewFortnight(anchorDate) {
         h('td', { class: 'num' }, d ? breakText(d) : ''),
         h('td', { class: 'num' }, d && d.worked ? L.fmtHours(d.worked) : ''),
         h('td', { class: 'ts-warn' }, d ? (d.warnings || []).map((w) => h('div', {}, w)) : '', ...flags)];
-      const tr = h('tr', { class: `${date > today ? 'future' : ''}${d ? ' filled' : ''}`, dataset: { date } }, ...cells);
+      if (own) cells[cells.length - 1].append(h('span', { class: 'ts-go', 'aria-hidden': 'true' }, d ? '›' : '+'));
+      const dow = new Date(`${date}T00:00:00Z`).getUTCDay();
+      const tr = h('tr', { class: `${date > today ? 'future' : ''}${d ? ' filled' : ''}${dow === 0 || dow === 6 ? ' weekend' : ''}`, dataset: { date } }, ...cells);
       if (own) { tr.tabIndex = 0; tr.setAttribute('role', 'link'); const open = () => ctx.go(`#/timesheets/day/${date}`); tr.addEventListener('click', open); tr.addEventListener('keydown', (e) => { if (e.key === 'Enter') open(); }); }
       return tr;
     });

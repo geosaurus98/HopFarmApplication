@@ -52,6 +52,13 @@ let toastTimer;
 export function toast(message, kind = 'ok') {
   const el = document.getElementById('toast');
   el.textContent = message;
+  // Sit just under the header, however tall the test banner and header are on this screen.
+  const place = () => {
+    const header = document.getElementById('header');
+    if (header) el.style.top = `${Math.max(0, Math.round(header.getBoundingClientRect().bottom)) + 8}px`;
+  };
+  place();
+  requestAnimationFrame(place); setTimeout(place, 300); // the header may still be filling in or wrapping
   el.className = `toast show ${kind}`;
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => { el.className = 'toast'; }, 3200);

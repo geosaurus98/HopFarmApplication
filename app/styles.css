@@ -576,3 +576,18 @@ input, select, textarea { border-color: #8a9988; }
 .leave-card .row { gap: .5rem; }
 .leave-card input[type="text"] { margin: .5rem 0; }
 .tile-badge { z-index: 1; }
+
+/* ---------- 1.22.0: tidy-up ---------- */
+.big-tile.timesheets { background: #2a6fb5; border-color: #12365e; color: #fff; }
+.big-tile.timesheets .tile-title { color: #fff; }
+.ts-menu .big-tile { min-height: 150px; }
+h1 + .big-tiles { margin-top: .9rem; }
+.ts-table .ts-warn { position: relative; padding-right: 2rem; }
+.ts-go { position: absolute; right: .6rem; top: 50%; transform: translateY(-50%); font-size: 1.4rem; font-weight: 700; color: var(--green); }
+.ts-table tbody tr:not(.filled) td { padding-top: .4rem; padding-bottom: .4rem; }
+.ts-table tbody tr:not(.filled) .ts-date { font-weight: 500; color: var(--muted); }
+.ts-table tr.weekend { background: #eef1ec; }
+.ts-table tr.weekend .ts-date { color: var(--muted); }
+.leave-card .btn.approve { background: #1a6b21; }
+.leave-card .btn.approve:active { background: #12501a; }
+.leave-card .btn.secondary[data-decline] { color: #7a2a2a; border-color: #b9a0a0; }

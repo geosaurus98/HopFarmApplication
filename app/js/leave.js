@@ -99,7 +99,7 @@ export async function viewLeave() {
         const note = h('input', { type: 'text', maxlength: 500, placeholder: 'Note (optional)', 'aria-label': 'Note to the person' });
         return card(r, h('div', {}, note, h('div', { class: 'row end' },
           h('button', { class: 'btn secondary', type: 'button', dataset: { decline: r.id }, onclick: () => act(() => api('leaveDecide', { id: r.id, decision: 'decline', note: note.value }), 'Declined.') }, 'Decline'),
-          h('button', { class: 'btn primary', type: 'button', dataset: { approve: r.id }, onclick: () => act(() => api('leaveDecide', { id: r.id, decision: 'approve', note: note.value }), 'Approved.') }, 'Approve'))));
+          h('button', { class: 'btn primary big approve', type: 'button', dataset: { approve: r.id }, onclick: () => act(() => api('leaveDecide', { id: r.id, decision: 'approve', note: note.value }), 'Approved.') }, 'Approve'))));
       })) : null);
   }
 
