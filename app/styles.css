@@ -606,3 +606,8 @@ th.divide, td.divide { border-left: 2px solid var(--muted); }
 /* Accident page 2 */
 .p2-table input { width: 100%; min-width: 7rem; }
 .p2-table td { padding: .25rem; }
+
+/* H&S Reports sections */
+.report-group { margin: 1rem 0; }
+.report-group-head { font-size: 1.05rem; margin: 0 0 .4rem; }
+.report-group summary { cursor: pointer; padding: .4rem 0; }

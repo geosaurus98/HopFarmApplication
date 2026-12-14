@@ -267,11 +267,22 @@ export async function viewHsReports() {
     return;
   }
   if (!listCache.length) { list.replaceChildren(h('p', { class: 'muted' }, 'No reports yet. They appear here as soon as someone sends one.')); return; }
-  list.replaceChildren(h('div', { class: 'report-list' }, listCache.map((r) => h('a', { class: 'report-row', href: `#/hs/report/${r.id}` },
+  const row = (r) => h('a', { class: 'report-row', href: `#/hs/report/${r.id}` },
     h('strong', {}, r.number), ' ', statusBadge(r.status),
     r.details.late ? h('span', { class: 'pill late' }, 'Late report') : null,
     h('div', { class: 'muted small' }, `${TYPE_LABEL[r.type] || r.type} · ${when(r.eventDate)} · ${r.reportedBy}`),
-    h('div', {}, r.summary)))));
+    h('div', {}, r.summary));
+  const groupOf = (r) => (r.status === 'Open' || r.status === 'Waiting for approval' ? 'open' : r.status === 'In review' ? 'progress' : 'closed');
+  const section = (key, title, cls, collapsed) => {
+    const items = listCache.filter((r) => groupOf(r) === key);
+    const head = h('span', { class: `pill ${cls}` }, `${title} (${items.length})`);
+    const body = h('div', { class: 'report-list' }, items.length ? items.map(row) : h('p', { class: 'muted small' }, 'None.'));
+    return collapsed
+      ? h('details', { class: 'report-group', id: `hsGroup-${key}` }, h('summary', {}, head), body)
+      : h('section', { class: 'report-group', id: `hsGroup-${key}` }, h('h2', { class: 'report-group-head' }, head), body);
+  };
+  list.replaceChildren(section('open', '● Open: still to be completed', 'awaiting'), section('progress', '◐ In progress: being reviewed', 'progress'),
+    section('closed', '✓ Closed', 'complete', true));
 }
 
 /** Coloured status: amber = still to be completed, blue = being reviewed, green = done. */

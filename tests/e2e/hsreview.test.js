@@ -24,6 +24,10 @@ test('accident page 2: save, cannot close until done, sign off, reopen', { timeo
     if (await page.isEnabled('#apiUrl')) { if (!(await page.isVisible('#apiUrl'))) await page.click('summary:has-text("Server address")'); await page.fill('#apiUrl', '/api'); }
     await page.click('button:has-text("Sign in")');
     await page.waitForSelector('.tiles');
+    await page.goto(`${url}/#/hs/reports`);
+    await page.waitForSelector('#hsGroup-open');
+    assert.equal(await page.locator('#hsGroup-open .report-row').count(), 1);
+    assert.equal(await page.locator('#hsGroup-closed .report-row').count(), 0);
     await page.goto(`${url}/#/hs/report/acc-e2e`);
     await page.waitForSelector('#accidentPage2');
     // A major injury pre-ticks "formal investigation needed".
@@ -39,6 +43,12 @@ test('accident page 2: save, cannot close until done, sign off, reopen', { timeo
     await page.click('#p2Close');
     await page.waitForSelector('#p2Reopen');
     assert.equal(g.table('HsReports', g.setup).find((x) => x.ReportID === 'acc-e2e').Status, 'Closed');
+    await page.goto(`${url}/#/hs/reports`);
+    await page.waitForSelector('#hsGroup-closed');
+    assert.equal(await page.locator('#hsGroup-closed .report-row').count(), 1);
+    assert.equal(await page.locator('#hsGroup-open .report-row').count(), 0);
+    await page.goto(`${url}/#/hs/report/acc-e2e`);
+    await page.waitForSelector('#p2Reopen');
     assert.match(await page.textContent('#hsPrint'), /Signed off[\s\S]*General Manager/);
     await page.click('#p2Reopen');
     await page.waitForSelector('#p2Close');
