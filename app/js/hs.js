@@ -262,6 +262,25 @@ const when = (v) => { const d = new Date(v); return isNaN(d.getTime()) ? String(
 let listCache = [];
 let listCan = { manager: true, gm: true }; // what this person may do on page 2 (from the server)
 
+const WAITING_STATUSES = ['Reported', 'Open', 'Waiting for approval'];
+/**
+ * How many H&S reports are waiting to be checked (new, open, or a hazard waiting for approval). For Admins and Owners;
+ * 0 for everyone else. Uses the last count kept on the tablet when offline.
+ */
+export async function hsWaitingCount() {
+  const session = ctx && ctx.session();
+  if (!session || !L.isAdminRole(session.user.Role)) return 0;
+  const key = 'hsWaiting';
+  const cached = (await db.getMeta(key)) || {};
+  if (!navigator.onLine) return cached.n || 0;
+  try {
+    const res = await api('hsList');
+    const n = res.reports.filter((r) => WAITING_STATUSES.includes(r.status)).length;
+    await db.setMeta(key, { n });
+    return n;
+  } catch (e) { return cached.n || 0; }
+}
+
 export async function viewHsReports() {
   if (!ctx.session() || !L.isAdminRole(ctx.session().user.Role)) return ctx.go('#/hs');
   const list = h('div', { id: 'hsReports' }, h('p', { class: 'muted' }, 'Loading…'));

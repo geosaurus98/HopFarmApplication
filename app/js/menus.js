@@ -9,7 +9,7 @@ import { viewPolicyList, viewPolicy, viewPolicyReads, unreadCount, refreshUnread
 import { viewHazardRegister, viewVisitorRegister } from './register.js';
 import { viewFortnight, viewDay } from './timesheets.js';
 import { viewLeave, viewLeaveForm } from './leave.js';
-import { viewHsForm, viewHsReports, viewHsReport, viewHsMeetings, FORM_OF_PATH, flushHsReports } from './hs.js';
+import { viewHsForm, viewHsReports, viewHsReport, viewHsMeetings, hsWaitingCount, FORM_OF_PATH, flushHsReports } from './hs.js';
 
 let ctx; // shared helpers from app.js: { main, go, session }
 export function initMenus(context) { ctx = context; }
@@ -81,6 +81,10 @@ function comingSoon(title, note) {
 function viewHs() {
   if (guard('Health & Safety')) return;
   flushHsReports().catch(() => {});
+  const reportsLink = h('a', { class: 'btn secondary', id: 'hsReportsLink', href: '#/hs/reports' }, 'Reports (admins)');
+  if (L.isAdminRole(ctx.session().user.Role)) {
+    hsWaitingCount().then((n) => { if (n) reportsLink.append(' ', h('span', { class: 'alert-badge', id: 'hsReportsAlert' }, `${n} to check`)); });
+  }
   mount(ctx.main(),
     h('h1', {}, 'Health & Safety Reporting'),
     h('div', { class: 'tiles two big-tiles hs-menu', id: 'hsMenu' }, HS_ITEMS.map(([path, label]) => {
@@ -94,7 +98,7 @@ function viewHs() {
       }
       return tile;
     })),
-    L.isAdminRole(ctx.session().user.Role) ? h('p', { class: 'center' }, h('a', { class: 'btn secondary', id: 'hsReportsLink', href: '#/hs/reports' }, 'Reports (admins)'), ' ', h('a', { class: 'btn secondary', id: 'hsMeetingsLink', href: '#/hs/meetings' }, 'Meeting minutes (admins)')) : null);
+    L.isAdminRole(ctx.session().user.Role) ? h('p', { class: 'center' }, reportsLink, ' ', h('a', { class: 'btn secondary', id: 'hsMeetingsLink', href: '#/hs/meetings' }, 'Meeting minutes (admins)')) : null);
 }
 
 function viewHsPage(path) {

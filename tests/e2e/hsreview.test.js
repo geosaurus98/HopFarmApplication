@@ -24,6 +24,13 @@ test('accident page 2: save, cannot close until done, sign off, reopen', { timeo
     if (await page.isEnabled('#apiUrl')) { if (!(await page.isVisible('#apiUrl'))) await page.click('summary:has-text("Server address")'); await page.fill('#apiUrl', '/api'); }
     await page.click('button:has-text("Sign in")');
     await page.waitForSelector('.tiles');
+    // The home button and the Reports button show how many are waiting to be checked.
+    await page.goto(`${url}/#/`);
+    await page.waitForSelector('#hsAlert');
+    assert.match(await page.textContent('#hsAlert'), /^1 to check/);
+    await page.goto(`${url}/#/hs`);
+    await page.waitForSelector('#hsReportsAlert');
+    assert.match(await page.textContent('#hsReportsAlert'), /^1 to check/);
     await page.goto(`${url}/#/hs/reports`);
     await page.waitForSelector('#hsGroup-open');
     assert.equal(await page.locator('#hsGroup-open .report-row').count(), 1);

@@ -7,7 +7,7 @@ import { DEFAULT_API_URL, APP_VERSION, IS_LIVE_APP, LIVE_API_URL, PREVIOUS_API_U
 import { initPlant, plantRoutes } from './plant.js';
 import { initRegister } from './register.js';
 import { initPolicies } from './policies.js';
-import { initHs, flushHsReports } from './hs.js';
+import { initHs, flushHsReports, hsWaitingCount } from './hs.js';
 import { initTimesheets, flushTimesheets } from './timesheets.js';
 import { initLeave, flushLeave } from './leave.js';
 import { initMenus, menuRoutes, visitorRoutes, flushVisitors } from './menus.js';
@@ -464,7 +464,7 @@ const tile = (href, title, sub, badge, cls = '', id = null) => h('a', { class: `
   badge !== null && badge !== undefined ? h('span', { class: 'tile-badge' }, String(badge)) : null);
 
 /** Bold, coloured badge on the home screen's Mite Monitoring button when work is waiting. */
-const alertBadge = (text) => h('span', { class: 'alert-badge', id: 'mitesAlert' }, text);
+const alertBadge = (text, id = 'mitesAlert') => h('span', { class: 'alert-badge', id }, text);
 
 /** Home: one big button per section the person can use, then Help (and Manage Users for owners). */
 /** A person with a single section (a Trainee) lands straight in it. */
@@ -486,10 +486,12 @@ async function viewHome() {
   const toDo = w.awaiting + w.inProgress;
   const mitesTile = tile('#/mites', 'Mite Monitoring', 'Samples in the field, leaf analysis', null, 'section-tile mites', 'goMites');
   if (toDo) mitesTile.append(alertBadge(`${toDo} to analyse`));
+  const hsTile = tile('#/hs', 'H&S Reporting', '', null, 'section-tile hs', 'goHs');
+  if (can(role(), 'admin')) hsWaitingCount().then((n) => { if (n) hsTile.append(alertBadge(`${n} to check`, 'hsAlert')); });
   mount(main(),
     h('div', { class: 'tiles two home-grid' },
       L.hasSection(session.user, 'Time Sheets') ? tile('#/timesheets', 'Time Sheets', '', null, 'section-tile timesheets', 'goTimesheets') : null,
-      L.hasSection(session.user, 'Health & Safety') ? tile('#/hs', 'H&S Reporting', '', null, 'section-tile hs', 'goHs') : null,
+      L.hasSection(session.user, 'Health & Safety') ? hsTile : null,
       mites ? mitesTile : null,
       plants ? tile('#/plant-health', 'Plant Health', '', null, 'section-tile plants', 'goPlants') : null),
     h('div', { class: 'tiles two' },

@@ -309,3 +309,7 @@ They count in the badge on the Needs Attention tile like other warnings.
 
 - Server: paste the new `Api.gs` (the new immediate cause is accepted); publish a new version.
 - Accident form (Jason, 16 Dec): the date field reads "Date and time of the accident" (with a note that it is not the time of the report); the property is asked first ("Which property or site?") and then the exact spot ("Where on the property?"); a new immediate cause, "Error in judgement or carelessness".
+
+## 1.29.0 (test site)
+
+- App only. Admins and Owners see "N to check" on the home screen's H&S Reporting button and on the H&S menu's Reports (admins) button. It counts reports that are New, Open, or a hazard waiting for approval. In progress and Closed are not counted.
