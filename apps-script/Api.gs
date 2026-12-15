@@ -220,7 +220,7 @@ const HS_TREATMENT = ['Nil', 'First aid', 'Medical attention', 'Emergency servic
 const HS_BODY_VIEWS = ['front', 'back'];
 const HS_FACTORS = {
   immediate: ['Inadequate guarding', 'Fatigue', 'Defective tools or equipment', 'Hazardous arrangements', 'Unsafe conditions',
-    'Unsafe design', 'Poor housekeeping', 'Environmental conditions'],
+    'Unsafe design', 'Poor housekeeping', 'Environmental conditions', 'Error in judgement or carelessness'],
   acts: ['Operating without authority', 'Overloading equipment', 'Disabling safety devices', 'Using unsafe equipment',
     'Not using supplied PPE', 'Not using lockout or isolation', 'Unsafe positioning', 'Unsafe act, distraction or horseplay']
 };

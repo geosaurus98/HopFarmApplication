@@ -16,7 +16,7 @@ export const WHO_INVOLVED = Object.freeze(['Employee', 'Casual worker', 'Contrac
 export const SEVERITIES = Object.freeze(['No harm', 'First aid', 'Minor injury', 'Major injury']);
 export const TREATMENTS = Object.freeze(['Nil', 'First aid', 'Medical attention', 'Emergency services']);
 export const IMMEDIATE_CAUSES = Object.freeze(['Inadequate guarding', 'Fatigue', 'Defective tools or equipment', 'Hazardous arrangements',
-  'Unsafe conditions', 'Unsafe design', 'Poor housekeeping', 'Environmental conditions']);
+  'Unsafe conditions', 'Unsafe design', 'Poor housekeeping', 'Environmental conditions', 'Error in judgement or carelessness']);
 export const SUBSTANDARD_ACTS = Object.freeze(['Operating without authority', 'Overloading equipment', 'Disabling safety devices', 'Using unsafe equipment',
   'Not using supplied PPE', 'Not using lockout or isolation', 'Unsafe positioning', 'Unsafe act, distraction or horseplay']);
 export const LIKELIHOODS = Object.freeze([
@@ -115,7 +115,7 @@ export async function viewHsForm(path) {
     ? h('input', { id: 'hsAnon', type: 'checkbox', class: 'checkbox' }) : null;
   const text = (id, rows = 3) => h('textarea', { id, rows });
 
-  let body; let collect;
+  let body; let collect; let lead = [];
   if (type === 'near-miss') {
     const action = radios('immediateAction', IMMEDIATE_ACTIONS.map((a) => [a]), 'hsAction');
     const kinds = checks('kinds', NEAR_MISS_KINDS, 'hsKinds');
@@ -132,6 +132,7 @@ export async function viewHsForm(path) {
   } else if (type === 'accident') {
     const people = h('input', { id: 'hsPeople', type: 'text', placeholder: 'Name(s)' });
     const site = h('input', { id: 'hsSite', type: 'text', placeholder: 'e.g. Main farm' });
+    lead = [field('Which property or site?', site, { hint: 'The property it happened on, e.g. Main farm.' })];
     const who = radios('who', WHO_INVOLVED.map((x) => [x]), 'hsWho');
     const what = text('hsWhat', 5);
     const sev = radios('severity', SEVERITIES.map((x) => [x]), 'hsSeverity');
@@ -146,7 +147,7 @@ export async function viewHsForm(path) {
       h('figure', {}, bodyDiagram('back', back, upd), h('figcaption', {}, 'Back')));
     const causes = checks('immediateCauses', IMMEDIATE_CAUSES, 'hsCauses'); const acts = checks('substandardActs', SUBSTANDARD_ACTS, 'hsActs');
     const actions = text('hsActions');
-    body = [field('Person(s) involved', people), field('Who was involved?', who), field('Site', site), field('Describe what happened', what),
+    body = [field('Person(s) involved', people), field('Who was involved?', who), field('Describe what happened', what),
       field('How serious was it?', sev), field('Treatment', treat), field('Brief description of the treatment', details), field('Treated by', by),
       field('Where on the body', diagram), count,
       field('Immediate causes (tick all that apply)', causes), field('Substandard acts (tick all that apply)', acts),
@@ -191,7 +192,11 @@ export async function viewHsForm(path) {
   mount(ctx.main(),
     h('form', { class: `card narrow hs-form hs-${path}`, id: 'hsForm', onsubmit: submit, novalidate: true },
       h('h1', {}, form.title), h('p', { class: 'muted' }, form.help),
-      field('Date and time', when), field('Location', where), ...body,
+      type === 'accident'
+        ? [field('Date and time of the accident', when, { hint: 'When it happened, not when you are filling in this report.' }), ...lead,
+          field('Where on the property?', where, { hint: 'The exact spot, e.g. Kiln, Block 3, packing shed.' })]
+        : [field('Date and time', when), field('Location', where)],
+      ...body,
       anon ? h('label', { class: 'check-row', for: 'hsAnon' }, anon, h('span', {}, 'Send without my name')) : null,
       msg,
       h('div', { class: 'row end sticky-actions' }, h('a', { class: 'btn secondary', href: '#/hs' }, 'Cancel'),
@@ -300,9 +305,9 @@ export async function viewHsReport(id) {
   if (!r) return ctx.go('#/hs/reports');
   const d = r.details;
   const rows = [line('Report number', r.number), line('Status', statusBadge(r.status)), line('Reported by', r.reportedBy), line('Date and time of event', when(r.eventDate)),
-    line('Reported on', when(r.reportedAt)), line('Location', r.location)];
+    line('Reported on', when(r.reportedAt)), line(r.type === 'accident' ? 'Where on the property' : 'Location', r.location)];
   if (r.type === 'accident') {
-    rows.push(line('Person(s) involved', d.people), line('Who', d.who), line('Site', d.site), line('What happened', d.what),
+    rows.push(line('Person(s) involved', d.people), line('Who', d.who), line('Property / site', d.site), line('What happened', d.what),
       line('Severity', d.severity), line('Treatment', d.treatment), line('Treatment details', d.treatmentDetails), line('Treated by', d.treatedBy),
       line('Immediate causes', d.immediateCauses), line('Substandard acts', d.substandardActs), line('Immediate actions', d.immediateActions));
   } else if (r.type === 'near-miss') {

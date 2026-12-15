@@ -304,3 +304,8 @@ They count in the badge on the Needs Attention tile like other warnings.
 - **Settings to fill in** (Users & Setup sheet, Settings tab): `HsGeneralManager` = the General Manager's login email or full name; `HsSafetyManager` = Ewan Morrell's. Until they are filled in, any Admin can sign off accident reports and mark actions complete, and any Owner can reopen. Once set, only those two sign off and mark actions complete, and only the General Manager reopens.
 - Accident page 2 now asks for the WorkSafe date notified and reference when "notifiable" is Yes, and needs them to close.
 - H&S menu (admins): **Meeting minutes (admins)** lists previous meetings newest first (date, title, link to the minutes PDF, notes); admins add, edit and remove.
+
+## 1.28.1 (test site)
+
+- Server: paste the new `Api.gs` (the new immediate cause is accepted); publish a new version.
+- Accident form (Jason, 16 Dec): the date field reads "Date and time of the accident" (with a note that it is not the time of the report); the property is asked first ("Which property or site?") and then the exact spot ("Where on the property?"); a new immediate cause, "Error in judgement or carelessness".
