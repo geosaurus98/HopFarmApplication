@@ -477,7 +477,7 @@ export async function compressImage(file, maxSide = 1600, quality = 0.75) {
 /** Sections the owner can switch on or off for a User. */
 export const SECTIONS = Object.freeze(['Mites', 'Plant Health']);
 /** Every User and above gets these two as well. */
-export const USER_SECTIONS = Object.freeze(['Time Sheets', 'Health & Safety']);
+export const USER_SECTIONS = Object.freeze(['Health & Safety']);
 export const ALL_SECTIONS = Object.freeze([...SECTIONS, ...USER_SECTIONS]);
 /** Trainees: Health & Safety Reporting only. */
 export const TRAINEE_SECTIONS = Object.freeze(['Health & Safety']);
@@ -756,98 +756,4 @@ export function addDays(isoDate, n) {
   const [y, m, d] = String(isoDate).split('-').map(Number);
   const t = new Date(Date.UTC(y, m - 1, d + n));
   return t.toISOString().slice(0, 10);
-}
-
-// ---------------------------------------------------------------------------
-// Time Sheets. The server makes the same calculations (Api.gs); these let the
-// screen show hours and warnings while typing, and work offline.
-// ---------------------------------------------------------------------------
-export const TS_DEFAULT_FORTNIGHT_START = '2026-01-05';
-
-/** '07:30' -> minutes since midnight, or null. */
-export function timeToMinutes(t) {
-  const m = /^(\d{1,2}):(\d{2})$/.exec(String(t || '').trim());
-  return m && +m[1] < 24 && +m[2] < 60 ? +m[1] * 60 + +m[2] : null;
-}
-
-/** Hours worked in one shift. A finish at or before the start means the next morning (7pm to 4am = 9 hours). */
-export function shiftHours(start, finish, breakMinutes = 0) {
-  const s = timeToMinutes(start), f = timeToMinutes(finish);
-  if (s === null || f === null) return 0;
-  let mins = f - s;
-  if (mins <= 0) mins += 1440;
-  return Math.round(Math.max(0, mins - (Number(breakMinutes) || 0)) / 60 * 100) / 100;
-}
-
-const quarter = (h) => String(Math.round(h * 4) / 4);
-
-/** Worked and allocated hours and the warnings for one day (Jason's spreadsheet rules). */
-export function checkDay(day) {
-  const shifts = (day.shifts || []).filter((s) => s.start && s.finish);
-  const worked = Math.round(shifts.reduce((a, s) => a + shiftHours(s.start, s.finish, s.breakMinutes), 0) * 100) / 100;
-  const allocated = Math.round((day.tasks || []).reduce((a, t) => a + (Number(t.hours) || 0), 0) * 100) / 100;
-  const warnings = [];
-  shifts.forEach((s, i) => {
-    const gross = shiftHours(s.start, s.finish, s.breakMinutes) + (Number(s.breakMinutes) || 0) / 60;
-    if (gross > 6 && !Number(s.breakMinutes)) warnings.push(`Break time?${shifts.length > 1 ? ` (shift ${i + 1})` : ''}`);
-  });
-  if (worked > 0) {
-    if (allocated < worked - 0.001) warnings.push(`Allocation short ${quarter(worked - allocated)} hrs`);
-    else if (allocated > worked + 0.001) warnings.push(`Over allocated ${quarter(allocated - worked)} hrs`);
-  }
-  return { worked, allocated, warnings };
-}
-
-function dayNumber(iso) { const [y, m, d] = String(iso).split('-').map(Number); return Math.floor(Date.UTC(y, m - 1, d) / 86400000); }
-
-/** The 14-day pay period (Monday to Sunday twice) holding a date, and when it closes ("YYYY-MM-DD HH:mm", local). */
-export function fortnightOf(iso, startIso = TS_DEFAULT_FORTNIGHT_START, cutoff = '08:00') {
-  const n = Math.floor((dayNumber(iso) - dayNumber(startIso)) / 14);
-  const start = addDays(startIso, n * 14);
-  return { start, end: addDays(start, 13), deadline: `${addDays(start, 14)} ${cutoff}` };
-}
-
-/** True once a date's pay period has closed, so a change needs a reason. `nowLocal` is "YYYY-MM-DD HH:mm". */
-export function isPeriodClosed(iso, nowLocal, startIso, cutoff) {
-  return nowLocal > fortnightOf(iso, startIso, cutoff).deadline;
-}
-
-export const fmtHours = (h) => (Math.round((Number(h) || 0) * 100) / 100).toFixed(2).replace(/\.?0+$/, '') || '0';
-
-// ---------------------------------------------------------------------------
-// Leave. Working days skip weekends and public holidays; a half day is allowed
-// only at the start or end of a request. The server repeats these calculations.
-// ---------------------------------------------------------------------------
-export function isWorkingDay(iso, holidays = []) {
-  const dow = new Date(`${iso}T00:00:00Z`).getUTCDay();
-  return dow !== 0 && dow !== 6 && !holidays.some((h) => h.date === iso);
-}
-
-export function leaveWorkingDays(first, last, firstHalf, lastHalf, holidays = []) {
-  if (!first || !last || last < first) return 0;
-  let n = 0;
-  for (let d = first; d <= last; d = addDays(d, 1)) {
-    if (!isWorkingDay(d, holidays)) continue;
-    n += 1;
-    if (d === first && firstHalf) n -= 0.5;
-    else if (d === last && lastHalf) n -= 0.5;
-  }
-  return n;
-}
-
-export function leaveReturnDate(last, holidays = []) {
-  if (!last) return '';
-  let d = addDays(last, 1);
-  while (!isWorkingDay(d, holidays)) d = addDays(d, 1);
-  return d;
-}
-
-/** The working days an approved request covers, e.g. to show them on the timesheet: [{date, half}]. */
-export function leaveDaysCovered(req, holidays = []) {
-  const out = [];
-  for (let d = req.first; d <= req.last; d = addDays(d, 1)) {
-    if (!isWorkingDay(d, holidays)) continue;
-    out.push({ date: d, half: (d === req.first && req.firstHalf) || (d === req.last && req.lastHalf) });
-  }
-  return out;
 }

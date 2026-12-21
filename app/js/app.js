@@ -8,10 +8,8 @@ import { initPlant, plantRoutes } from './plant.js';
 import { initRegister } from './register.js';
 import { initPolicies } from './policies.js';
 import { initHs, flushHsReports, hsWaitingCount } from './hs.js';
-import { initTimesheets, flushTimesheets } from './timesheets.js';
-import { initLeave, flushLeave } from './leave.js';
 import { initMenus, menuRoutes, visitorRoutes, flushVisitors } from './menus.js';
-import { MITE_HELP, PLANT_HELP, TIME_HELP, sheetHelp, helpSection } from './help.js';
+import { MITE_HELP, PLANT_HELP, sheetHelp, helpSection } from './help.js';
 
 const main = () => document.getElementById('main');
 let session = null; // { apiUrl, login, code, user: { UserEmail, Username, FullName, Role } }
@@ -42,8 +40,6 @@ async function boot() {
   });
   initMenus({ main, go, session: () => session });
   initHs({ main, go, session: () => session });
-  initTimesheets({ main, go, session: () => session });
-  initLeave({ main, go, session: () => session });
   initRegister({ main, go, session: () => session });
   initPolicies({ main, go, session: () => session });
   // Ask the browser not to evict our data under storage pressure.
@@ -196,7 +192,7 @@ const routes = [
   [/^#\/reports$/, viewReports],
   [/^#\/attention$/, viewAttention],
   [/^#\/help$/, viewHelp],
-  [/^#\/help\/(mites|plant|timesheets)$/, viewHelpSection],
+  [/^#\/help\/(mites|plant)$/, viewHelpSection],
   [/^#\/mites$/, viewMites],
   [/^#\/users$/, viewUsers],
   [/^#\/user\/([^/]+)$/, (id) => viewUserForm(decodeURIComponent(id))],
@@ -210,7 +206,7 @@ const routes = [
 // Renders run one after another, so a slow screen can never overwrite a newer one.
 let renderChain = Promise.resolve();
 let renderQueued = false;
-const SECTION_OF = [[/^#\/(timesheets)/, 'timesheets'], [/^#\/hs|^#\/visitor/, 'hs'], [/^#\/(plant|plants)/, 'plants'], [/^#\/(mites|samples|sample|leaf|complete|new|edit|reports)/, 'mites']];
+const SECTION_OF = [[/^#\/hs|^#\/visitor/, 'hs'], [/^#\/(plant|plants)/, 'plants'], [/^#\/(mites|samples|sample|leaf|complete|new|edit|reports)/, 'mites']];
 function tintHeader() {
   const hash = location.hash || '#/';
   document.body.dataset.section = (SECTION_OF.find(([re]) => re.test(hash)) || [])[1] || '';
@@ -237,7 +233,7 @@ const SKIP_ON_BACK = [/^#\/new$/, /^#\/edit\//, /^#\/leaf\//, /^#\/complete\//, 
 const PARENTS = [
   [/^#\/samples\//, '#/mites'], [/^#\/sample\//, '#/mites'], [/^#\/reports$/, '#/mites'], [/^#\/mites$/, '#/'],
   [/^#\/help\/.+/, '#/help'], [/^#\/help$/, '#/'],
-  [/^#\/hs\/report\//, '#/hs/reports'], [/^#\/hs\/policy\//, '#/hs/policies'], [/^#\/hs\/policies-reads$/, '#/hs/policies'], [/^#\/hs\//, '#/hs'], [/^#\/hs$/, '#/'], [/^#\/timesheets$/, '#/'], [/^#\/timesheets\/day\//, '#/timesheets/fortnight'], [/^#\/timesheets\//, '#/timesheets'],
+  [/^#\/hs\/report\//, '#/hs/reports'], [/^#\/hs\/policy\//, '#/hs/policies'], [/^#\/hs\/policies-reads$/, '#/hs/policies'], [/^#\/hs\//, '#/hs'], [/^#\/hs$/, '#/'], 
   [/^#\/visitor\/hazards$/, '#/visitor/menu'], [/^#\/visitor\/policies$/, '#/visitor/menu'], [/^#\/visitor\/policy\//, '#/visitor/policies'],
   [/^#\/plant-reports$/, '#/plant-health'], [/^#\/plants$/, '#/plant-health'], [/^#\/plant\//, '#/plant-health'], [/^#\/plant-health$/, '#/'],
 ];
@@ -476,8 +472,6 @@ function homeSection() {
 
 async function viewHome() {
   flushHsReports().catch(() => {});
-  flushTimesheets().catch(() => {});
-  flushLeave().catch(() => {});
   const only = homeSection();
   if (only) return go(only.hash);
   const mites = L.hasSection(session.user, 'Mites');
@@ -490,7 +484,6 @@ async function viewHome() {
   if (can(role(), 'admin')) hsWaitingCount().then((n) => { if (n) hsTile.append(alertBadge(`${n} to check`, 'hsAlert')); });
   mount(main(),
     h('div', { class: 'tiles two home-grid' },
-      L.hasSection(session.user, 'Time Sheets') ? tile('#/timesheets', 'Time Sheets', '', null, 'section-tile timesheets', 'goTimesheets') : null,
       L.hasSection(session.user, 'Health & Safety') ? hsTile : null,
       mites ? mitesTile : null,
       plants ? tile('#/plant-health', 'Plant Health', '', null, 'section-tile plants', 'goPlants') : null),
@@ -1533,7 +1526,6 @@ function niceCeil(v) {
 // ---------------------------------------------------------------------------
 async function viewHelp() {
   const sections = [];
-  if (L.hasSection(session.user, 'Time Sheets')) sections.push(['#/help/timesheets', 'Time Sheets', 'Entering your day, shifts and leave', 'section-tile timesheets']);
   if (L.hasSection(session.user, 'Mites')) sections.push(['#/help/mites', 'Mite Monitoring', 'Mites, eggs and beneficials; collecting and analysing', 'section-tile mites']);
   if (L.hasSection(session.user, 'Plant Health')) sections.push(['#/help/plant', 'Plant Health', 'Nutrient deficiencies and pests; weekly checks', 'section-tile plants']);
   if (sections.length === 1) return go(sections[0][0]);
@@ -1546,12 +1538,11 @@ async function viewHelp() {
 async function viewHelpSection(which) {
   const extra = await db.getAll('help');
   const isMites = which === 'mites';
-  const isTime = which === 'timesheets';
-  const items = isTime ? TIME_HELP : isMites ? MITE_HELP.concat(sheetHelp(extra, 'Mites')) : PLANT_HELP.concat(sheetHelp(extra, 'Plant Health'));
+  const items = isMites ? MITE_HELP.concat(sheetHelp(extra, 'Mites')) : PLANT_HELP.concat(sheetHelp(extra, 'Plant Health'));
   mount(main(),
     h('div', { class: 'page-head' },
-      h('h1', {}, isTime ? 'Help — Time Sheets' : isMites ? 'Help — Mite Monitoring' : 'Help — Plant Health'),
-      h('a', { class: 'btn secondary small', href: isTime ? '#/timesheets' : isMites ? '#/mites' : '#/plant-health' }, isTime ? 'Time Sheets' : isMites ? 'Mite Monitoring' : 'Plant Health')),
+      h('h1', {}, isMites ? 'Help — Mite Monitoring' : 'Help — Plant Health'),
+      h('a', { class: 'btn secondary small', href: isMites ? '#/mites' : '#/plant-health' }, isMites ? 'Mite Monitoring' : 'Plant Health')),
     isMites ? h('section', { class: 'card' },
       h('h2', {}, 'Mite control in hops — poster'),
       h('a', { href: 'help/mite-control-poster.webp', target: '_blank', rel: 'noopener' },
@@ -1639,7 +1630,7 @@ async function viewUserForm(id) {
   const saveBtn = h('button', { class: 'btn primary big', type: 'submit' }, isNew ? 'Add person' : 'Save changes');
   const roleHelp = {
     Trainee: 'New starters. Health & Safety Reporting only. Taps their name on a set-up tablet — no code needed.',
-    User: 'Health & Safety, Time Sheets, and the sections ticked below (Mite Monitoring, Plant Health). Reopens their own analyses for 31 days. Taps their name on a set-up tablet — no code needed.',
+    User: 'Health & Safety, and the sections ticked below (Mite Monitoring, Plant Health). Reopens their own analyses for 31 days. Taps their name on a set-up tablet — no code needed.',
     Admin: 'Everything a User does, plus all completed and all samples, reports and exports, and correcting any sample. Signs in with a code.',
     Owner: 'Everything an Admin does, plus people, access codes and tablets. Signs in with a code.',
   };
@@ -1660,7 +1651,7 @@ async function viewUserForm(id) {
       else if (L.isAdminRole(r)) b.checked = true;
     });
     secHint.textContent = r === 'Trainee' ? 'Trainees can use Health & Safety Reporting only. Change their level to User to give more.'
-      : L.isAdminRole(r) ? 'Admins and owners can always use everything.' : 'Every User has Health & Safety and Time Sheets. Choose which of these they can also use.';
+      : L.isAdminRole(r) ? 'Admins and owners can always use everything.' : 'Every User has Health & Safety. Choose which of these they can also use.';
   };
   roleSel.addEventListener('change', () => {
     // Moving a Trainee up to User: start them with every section ticked.

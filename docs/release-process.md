@@ -170,122 +170,21 @@ text. To change a policy later, edit its `Body` in the sheet; **change `Version`
 everyone read it again**. Set `VisitorVisible` to TRUE for policies visitors may see
 (Hunting and Trapping, and Near-miss/Accident/Incident Reporting to start).
 
-## Server changes in 1.20.0
+## Time Sheets and Leave: held back (1.30.0)
 
-Adds Time Sheets (daily entry). Paste the new `Setup.gs` and `Api.gs`, publish a new
-version, then run **Hop Farm → Repair / extend workbook structure**. It creates the
-`Timesheets`, `TimesheetShifts` and `TimesheetTasks` tabs (Users & Setup book) and adds
-these rows to the `Settings` tab:
+Time Sheets, Leave and the Excel feed (versions 1.20.0 to 1.23.0) are **not part of the release to the workers**.
+They were taken out of `develop` in one commit ("Hold back Time Sheets and Leave", 1.30.0) and are kept whole on the
+branch **`feature/timesheets`**, which also holds their server notes, the Excel steps and the plans
+(`docs/timesheet-plan.md`, `docs/leave-plan.md`). To bring them back, revert that commit (or merge from
+`feature/timesheets`), then follow the notes on that branch.
 
-- `FortnightStartDate`: the first Monday of a pay fortnight (`YYYY-MM-DD`). **Set this**
-  after testing; until then the app counts fortnights from Monday 5 Jan 2026.
-- `TimesheetEditCutoff`: `Monday 08:00`. After this time on the Monday following a
-  fortnight, a change needs a reason and is marked "Late entry" or "Change requested".
-- `TimesheetTasks`, `TimesheetPlaces`, `TimesheetLeaveTypes`: the lists on the day screen,
-  separated by `|`. The hop blocks are added automatically from `BlockVarieties`.
-
-Excel reads the three tabs as flat tables (one row per person per day, per shift, per task
-line). Edits made after the day was first saved are flagged in `Timesheets` (`Edited`,
-`EditCount`, `LastEditedAt`) and written to `AuditLog`.
-
-### Excel link for Time Sheets (1.20.0)
-
-Paste the new `Setup.gs` and `Api.gs`, publish a new version of the same deployment, reload
-the sheet, then run **Hop Farm → Create Excel link for Time Sheets…**. It makes a long secret
-key (kept in the script, not in any sheet) and shows three addresses, one each for
-`Timesheets`, `TimesheetShifts` and `TimesheetTasks`.
-
-In Excel for Windows, for each address:
-
-1. **Data → Get Data → From Other Sources → From Web**, paste the address, OK.
-   (If asked how to connect, choose **Anonymous**: the key in the address is the password.)
-2. Check the preview and choose **Load** (or **Transform Data** first).
-3. Refresh with **Data → Refresh All**, or set the query to refresh when the file opens
-   (Query Properties).
-
-Optional filters on the address: add `&from=2026-12-07&to=2026-12-20` to get one fortnight.
-
-Keep the addresses private: anyone who has one can read the timesheets. To cut off access,
-run the menu item again and choose **Yes** to make a new key; old addresses stop working
-and the new ones must be pasted into Excel. The feed is read only and serves only the three
-Time Sheets tabs.
-
-**The four addresses.** The menu item now shows four: `Payroll`, `Timesheets`,
-`TimesheetShifts` and `TimesheetTasks`. `Payroll` is the one to start with: one row per
-person per day, with the date, weekday, leave, up to three shifts (start, finish, break),
-total break, worked and allocated hours, the tasks written out
-("Weed Spraying (All) 6h; Cleaning (Kiln 1) 4h"), comment, warnings and the
-edited / late-entry flags. The other three are the raw tables for anyone who wants to join
-them. People appear by **name** in every address, never by email (the name is the person's
-current name in Users). Sorted by name, then date. Add `&from=` and `&to=` to limit the days.
-
-**Excel query to paste (Data → Get Data → From Other Sources → Blank Query → Advanced Editor).**
-It has no saved column types, so it keeps working if a column is added or renamed. If an older
-query fails with "The column 'UserEmail' wasn't found" (the feed now shows `Name`), delete it and
-use this instead.
-
-```
-let
-    Source = Csv.Document(Web.Contents("PASTE-ADDRESS-HERE"), [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),
-    Headers = Table.PromoteHeaders(Source, [PromoteAllScalars = true])
-in
-    Headers
-```
-
-For Payroll with real dates and numbers, add this step after `Headers` and end with `Typed`:
-
-```
-    Typed = Table.TransformColumnTypes(Headers, {{"WorkDate", type date}, {"WorkedHours", type number}, {"AllocatedHours", type number}, {"LeaveDays", type number}, {"TotalBreakMin", type number}}, "en-NZ")
-```
-
-## Server changes in 1.21.0
-
-Adds Leave Application. Paste the new `Setup.gs` and `Api.gs`, publish a new version, then run
-**Hop Farm → Repair / extend workbook structure**. It creates the `LeaveRequests` tab (Users & Setup
-book) and adds two Settings rows:
-
-- `LeaveEmails`: where new requests, and withdrawn approved requests, are emailed (default
-  admin@nelsonlakeshops.nz). The email has the details and a one-row CSV attached.
-- `PublicHolidays`: `YYYY-MM-DD Name` separated by `|`. Seeded with the NZ holidays and Nelson
-  Anniversary from Dec 2026 to Dec 2027. **Please check these against the official list**, and add
-  next year's before they run out. Holidays are not counted as working days.
-
-How it works: a person requests leave (first and last day, a half day allowed at the start or end
-only, working days worked out and correctable); it is **Pending** until the **Owner** approves or
-declines it from Time Sheets → Leave Application. People see their last 12 months. Anyone can
-withdraw a pending or approved request (the owner's address is emailed for an approved one). Dates
-already past are recorded after the fact and flagged, and still need approval. Approved leave is
-shown on the fortnight view for days with no timesheet. No leave balances yet.
-
-### Needs Attention: late timesheets and waiting leave (server only)
-
-Paste the new `Setup.gs` (no new tab; no repair needed). **Needs Attention** now also lists, as warnings:
-
-- timesheet days added or changed **after their pay period closed** ("Late entry" or "Change requested",
-  with the person's reason), for 30 days after the entry. Whoever does the timecards checks them in Excel;
-  there is no accept button in the app, so they drop off after 30 days (`LATE_TIMESHEET_DAYS`).
-- leave requests still **Pending after 7 days** (`LEAVE_WAITING_DAYS`).
-
-They count in the badge on the Needs Attention tile like other warnings.
-
-### 1.23.0: clear a timesheet day, Leave in Excel, help pages
-
-- **Excel:** a fifth address, `?excel=Leave&key=…`, lists every leave request (any status) with the person's
-  name, dates, half days, working days, status, who decided and their note. Payroll can now see approved leave
-  without relying on timesheet days. `&from=` / `&to=` keep requests that touch those dates. Run
-  **Create Excel link for Time Sheets…** again (answer **No** to keep the key) to see all five addresses.
-- **Clear this day:** on a saved timesheet day. In an open pay period the rows are removed and the change is
-  logged in the AuditLog; after the period closes a reason is required and an empty "Change requested" row
-  (Edited, with "Day cleared: reason") stays for whoever does the timecards. Clearing a day already sent needs
-  internet. Paste the new `Api.gs`; no new tabs.
-- **Help:** Help and Reference has a Time Sheets section (entering a day, split and night shifts, the check
-  messages, changing and clearing, asking for and withdrawing leave).
-- **H&S menu:** the S.O.P's and Videos buttons are hidden until their content is ready.
+Nothing of them is created in the live workbook: no Timesheets, TimesheetShifts, TimesheetTasks or LeaveRequests tabs,
+no Time Sheets or Leave Settings rows, no Excel menu item, no Excel web address, and no Time Sheets or Leave actions.
 
 ## 1.24.0 (test site)
 
 - Server: paste the new `Api.gs`; publish a new version of the same deployment. No new tabs. H&S emails with a body diagram now include a picture of the person (front and back) with red dots.
-- App: sample results have boxes for leaves with PP, leaves with beneficials and the most 2SM on one leaf, plus a 2SM distribution chart; progress never shows above 100%; a vertical line separates pest and predator columns in the leaf table; Time Sheets and H&S forms open instantly from the saved settings.
+- App: sample results have boxes for leaves with PP, leaves with beneficials and the most 2SM on one leaf, plus a 2SM distribution chart; progress never shows above 100%; a vertical line separates pest and predator columns in the leaf table; H&S forms open instantly from the saved settings.
 
 ## 1.25.0 (test site)
 

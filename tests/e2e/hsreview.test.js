@@ -24,6 +24,15 @@ test('accident page 2: save, cannot close until done, sign off, reopen', { timeo
     if (await page.isEnabled('#apiUrl')) { if (!(await page.isVisible('#apiUrl'))) await page.click('summary:has-text("Server address")'); await page.fill('#apiUrl', '/api'); }
     await page.click('button:has-text("Sign in")');
     await page.waitForSelector('.tiles');
+    // Time Sheets is held back: no home button, and its old addresses land on the home screen.
+    await page.goto(`${url}/#/`);
+    await page.waitForSelector('#goHs');
+    assert.equal(await page.isVisible('#goTimesheets'), false);
+    for (const hash of ['#/timesheets', '#/timesheets/fortnight', '#/timesheets/leave', '#/help/timesheets']) {
+      await page.goto(`${url}/${hash}`);
+      await page.waitForTimeout(300);
+      assert.equal(await page.locator('h1:has-text("Time Sheets"), h1:has-text("Leave")').count(), 0, `${hash} shows nothing`);
+    }
     // The home button and the Reports button show how many are waiting to be checked.
     await page.goto(`${url}/#/`);
     await page.waitForSelector('#hsAlert');

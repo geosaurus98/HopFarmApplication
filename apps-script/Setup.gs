@@ -31,14 +31,6 @@ const SCHEMA = {
   Hazards: ['HazardID', 'Hazard', 'PotentialOutcome', 'Likelihood', 'Consequence', 'RiskRating', 'RiskColour', 'ControlMeasures',
     'LikelihoodWithControls', 'ConsequenceWithControls', 'RiskRatingWithControls', 'RiskColourWithControls', 'LastUpdate', 'NextReview', 'SourceReportID', 'Status'],
   // Health & Safety reports (near-miss, observation, hazard, accident). Details is the form's answers as JSON.
-  // Time Sheets: one row per person per day, with one row per shift and per task line (flat, so Excel can read them).
-  Timesheets: ['TimesheetID', 'UserEmail', 'UserName', 'WorkDate', 'LeaveType', 'LeaveDays', 'WorkedHours', 'AllocatedHours', 'Warnings', 'Comment',
-    'Edited', 'EditCount', 'LastEditedAt', 'EntryStatus', 'LateReason', 'CreatedAt', 'UpdatedAt'],
-  // Leave requests. Status: Pending, Approved, Declined or Cancelled. Dates are YYYY-MM-DD text.
-  LeaveRequests: ['LeaveID', 'UserEmail', 'UserName', 'AppliedAt', 'LeaveType', 'FirstDay', 'LastDay', 'FirstDayHalf', 'LastDayHalf', 'WorkingDays', 'ReturnDate',
-    'Note', 'PastDated', 'Status', 'DecidedBy', 'DecidedAt', 'ApproverNote', 'UpdatedAt'],
-  TimesheetShifts: ['ShiftID', 'TimesheetID', 'UserEmail', 'WorkDate', 'ShiftNumber', 'StartTime', 'FinishTime', 'BreakMinutes', 'Hours'],
-  TimesheetTasks: ['TaskLineID', 'TimesheetID', 'UserEmail', 'WorkDate', 'LineNumber', 'Task', 'Block', 'Hours'],
   HsReports: ['ReportID', 'ReportType', 'ReportNumber', 'Status', 'ReportedAt', 'EventDate', 'Location', 'ReportedBy', 'Summary', 'Details'],
   BlockVarieties: ['BlockVarietyID', 'Block', 'Variety', 'AreaHa', 'Active', 'Notes', 'UpdatedAt'],
   Samples: [
@@ -76,7 +68,7 @@ const SCHEMA = {
 
 /** App sections a user can be given (Users.Sections; blank = all). */
 const SECTIONS = ['Mites', 'Plant Health'];           // the owner can switch these on or off for a User
-const USER_SECTIONS = ['Time Sheets', 'Health & Safety']; // every User and above has these
+const USER_SECTIONS = ['Health & Safety']; // every User and above has these
 const TRAINEE_SECTIONS = ['Health & Safety'];            // Trainees: Health & Safety only
 
 /**
@@ -112,7 +104,7 @@ const LEAF_COLOUR_STEPS = 7;
 // written to that sheet; everything else stays in this (Mite Monitoring)
 // sheet. Until then, everything is in this sheet.
 // ---------------------------------------------------------------------------
-const SETUP_TABLES = ['Users', 'Devices', 'Visitors', 'Settings', 'HsReports', 'Hazards', 'Policies', 'PolicyReads', 'HsMeetings', 'Timesheets', 'TimesheetShifts', 'TimesheetTasks', 'LeaveRequests', 'BlockVarieties', 'HelpReference'];
+const SETUP_TABLES = ['Users', 'Devices', 'Visitors', 'Settings', 'HsReports', 'Hazards', 'Policies', 'PolicyReads', 'HsMeetings', 'BlockVarieties', 'HelpReference'];
 const SETUP_SHEET_PROP = 'SETUP_SHEET_ID';
 const PLANT_TABLES = ['PlantChecks'];
 const PLANT_SHEET_PROP = 'PLANT_SHEET_ID';
@@ -152,7 +144,7 @@ function ssFor_(table) {
 
 const KEYS = {
   Users: 'UserEmail', BlockVarieties: 'BlockVarietyID', Samples: 'SampleID',
-  LeafAnalysis: 'LeafAnalysisID', AuditLog: 'AuditID', HelpReference: 'HelpID', PlantChecks: 'CheckID', Devices: 'DeviceID', Visitors: 'VisitorID', Settings: 'Key', HsReports: 'ReportID', Hazards: 'HazardID', Policies: 'PolicyID', PolicyReads: 'ReadID', HsMeetings: 'MeetingID', Timesheets: 'TimesheetID', TimesheetShifts: 'ShiftID', TimesheetTasks: 'TaskLineID', LeaveRequests: 'LeaveID'
+  LeafAnalysis: 'LeafAnalysisID', AuditLog: 'AuditID', HelpReference: 'HelpID', PlantChecks: 'CheckID', Devices: 'DeviceID', Visitors: 'VisitorID', Settings: 'Key', HsReports: 'ReportID', Hazards: 'HazardID', Policies: 'PolicyID', PolicyReads: 'ReadID', HsMeetings: 'MeetingID'
 };
 
 const DATE_COLUMNS = ['CollectionDate', 'InspectionDate'];
@@ -203,9 +195,7 @@ const BENEFICIAL_FIELDS = ['LadybirdStethorusCount', 'LadybirdOtherCount', 'Lace
   'PredatoryMidgeCount', 'SpiderCount', 'BeneficialOtherCount'];
 
 const HIGH_COUNT_THRESHOLD = 100;   // per-leaf count that is flagged for review
-const LATE_TIMESHEET_DAYS = 30;   // a late timesheet entry stays on Needs Attention this long
 const HS_OPEN_WEEKS = 4;         // an accident report open longer than this goes on Needs Attention
-const LEAVE_WAITING_DAYS = 7;     // leave still Pending after this many days is flagged
 const STALE_ANALYSIS_DAYS = 7;      // "In Progress" longer than this is flagged
 const AWAITING_ALERT_DAYS = 3;      // waiting for analysis longer than this is flagged
 
@@ -263,7 +253,6 @@ function onOpen() {
     .addItem('Turn off weekly backup', 'disableWeeklyBackup')
     .addSeparator()
     .addItem('Repair / extend workbook structure', 'setupHopFarmWorkbook')
-    .addItem('Create Excel link for Time Sheets…', 'createExcelLink')
     .addItem('Build plant checks export', 'buildPlantExport')
     .addSeparator()
     .addItem('Connect Users & Setup sheet…', 'connectSetupSheet')
@@ -374,10 +363,6 @@ function applyFormatsAndValidation_() {
   const users = tab('Users');
   columnRange_(users, 'Role').setDataValidation(roleList);
   columnRange_(users, 'AccessCode').setNumberFormat('@');
-  ['Timesheets', 'TimesheetShifts', 'TimesheetTasks', 'LeaveRequests'].forEach(t => {
-    const ts = tab(t);
-    ['TimesheetID', 'WorkDate', 'StartTime', 'FinishTime', 'FirstDay', 'LastDay', 'ReturnDate'].forEach(h => { try { columnRange_(ts, h).setNumberFormat('@'); } catch (e) { /* column not on this tab */ } });
-  });
 
   const plant = tab('PlantChecks');
   columnRange_(plant, 'InspectionTime').setNumberFormat('@'); // keep "14:30" as text
@@ -875,20 +860,6 @@ function dataQualityList_() {
     });
   });
 
-  // Time Sheets: days added or changed after their pay period closed (kept for 30 days), and leave waiting a long time for a decision.
-  const dayText = v => (v instanceof Date ? Utilities.formatDate(v, tz_(), 'yyyy-MM-dd') : String(v || '').slice(0, 10));
-  readTable_('Timesheets').forEach(t => {
-    if (t.EntryStatus !== 'Late entry' && t.EntryStatus !== 'Change requested') return;
-    if (t.UpdatedAt && (now - new Date(t.UpdatedAt)) / 86400000 > LATE_TIMESHEET_DAYS) return;
-    add('WARN', 'Timesheets', t.TimesheetID, (t.UserName || t.UserEmail) + ' · timesheet for ' + dayText(t.WorkDate),
-      t.EntryStatus + ' after the pay period closed' + (t.LateReason ? ': ' + t.LateReason : '') + '. Check it in Excel.');
-  });
-  readTable_('LeaveRequests').forEach(r => {
-    if (r.Status !== 'Pending') return;
-    const days = Math.floor((now - new Date(r.AppliedAt)) / 86400000);
-    if (days > LEAVE_WAITING_DAYS) add('WARN', 'LeaveRequests', r.LeaveID, (r.UserName || r.UserEmail) + ' · leave ' + dayText(r.FirstDay) + ' to ' + dayText(r.LastDay),
-      'Leave request waiting for approval for ' + days + ' days');
-  });
   readTable_('HsReports').forEach(r => {
     if (r.ReportType !== 'accident' || r.Status === 'Closed') return;
     const days = Math.floor((now - new Date(r.ReportedAt)) / 86400000);
@@ -1375,18 +1346,6 @@ function sendTestEmail() {
 // Settings tab (Users & Setup book): Key | Value | Description. The owner edits Value in the sheet.
 // A blank Value means "use the default" so nothing breaks if a row is cleared.
 // ---------------------------------------------------------------------------
-const TS_TASKS_DEFAULT = ['Administration', 'Cleaning', 'Cultivating', 'Fertilising', 'Harvest - Drying/Baling', 'Harvest - Field', 'Harvest - Picker',
-  'Mowing & Slashing (maintenance)', 'Pest Control', 'R&M (Buildings)', 'R&M (Fences/Gardens)', 'R&M (Picking Shed)', 'R&M (Plant & Machinery)', 'Stringing',
-  'Tailing/Cutting', 'Vine Training', 'Weed Spraying', 'Development - Fences', 'Development - Ground prep', 'Development - Irrigation',
-  'Development - Nursery/Planting', 'Development - Posts & Wires'].join('|');
-const TS_PLACES_DEFAULT = ['All', 'YUZU', 'UME', 'Nursery', 'Other', 'Smoko Room', 'Mole Lodge', 'Kailoura Units', 'Offices', 'Workshop', 'Picker 1', 'Picker 2',
-  'Kiln 1', 'Kiln 2', 'Energy Shed 1', 'Energy Shed 2', 'Pump Shed', '13A Mole Road', '13B Mole Road', '13C Mole Road', '17 Mole Road', 'Base Hut', 'REM Woolshed'].join('|');
-// NZ public holidays from Dec 2026 to Dec 2027, plus the Nelson Anniversary. Please check against the official list; edit PublicHolidays in Settings.
-const LEAVE_HOLIDAYS_DEFAULT = ['2026-12-25 Christmas Day', '2026-12-28 Boxing Day (observed)', '2027-01-01 New Year\'s Day', '2027-01-04 Day after New Year\'s Day (observed)',
-  '2027-02-01 Nelson Anniversary Day', '2027-02-08 Waitangi Day (observed)', '2027-03-26 Good Friday', '2027-03-29 Easter Monday', '2027-04-26 Anzac Day (observed)',
-  '2027-06-07 King\'s Birthday', '2027-06-25 Matariki', '2027-10-25 Labour Day', '2027-12-27 Christmas Day (observed)', '2027-12-28 Boxing Day (observed)'].join('|');
-const TS_LEAVE_DEFAULT = ['Annual Leave', 'Alternative Leave', 'Sick Leave', 'Stat Holiday', 'Leave Without Pay', 'Other'].join('|');
-
 const SETTING_DEFAULTS = [
   { Key: 'ExportEmails', Value: '', Description: 'Who receives emailed exports (comma separated). Blank = growing@ and jason@nelsonlakeshops.nz (a TEST server emails only the script owner).' },
   { Key: 'HsReportEmails', Value: 'admin@nelsonlakeshops.nz', Description: 'Health & Safety reports (near-miss, accident, hazard, observation) are emailed here straight away.' },
@@ -1395,13 +1354,6 @@ const SETTING_DEFAULTS = [
   { Key: 'HsNoticeEmails', Value: 'jason@nelsonlakeshops.nz', Description: 'Also told that a Health & Safety report was made (add Richard here).' },
   { Key: 'EmailReporter', Value: 'FALSE', Description: 'TRUE = email the person who made a report a copy.' },
   { Key: 'AllowAnonymousReports', Value: 'FALSE', Description: 'TRUE = near-miss and observation forms may be sent without a name.' },
-  { Key: 'FortnightStartDate', Value: '', Description: 'Time Sheets: first Monday of a pay fortnight, as YYYY-MM-DD. Set after testing.' },
-  { Key: 'TimesheetEditCutoff', Value: 'Monday 08:00', Description: 'Time Sheets: a fortnight stays editable until this time (24-hour clock) on the Monday after it ends. Later changes need a reason.' },
-  { Key: 'TimesheetTasks', Value: TS_TASKS_DEFAULT, Description: 'Time Sheets: the list of tasks, separated by | (a vertical bar).' },
-  { Key: 'TimesheetPlaces', Value: TS_PLACES_DEFAULT, Description: 'Time Sheets: places and extra "blocks" (the hop blocks are added automatically), separated by |.' },
-  { Key: 'LeaveEmails', Value: 'admin@nelsonlakeshops.nz', Description: 'Leave: new requests, and withdrawn approved requests, are emailed here (comma separated).' },
-  { Key: 'PublicHolidays', Value: LEAVE_HOLIDAYS_DEFAULT, Description: 'Leave and Time Sheets: public holidays, as "YYYY-MM-DD Name" separated by | (a vertical bar). Not counted as working days.' },
-  { Key: 'TimesheetLeaveTypes', Value: TS_LEAVE_DEFAULT, Description: 'Time Sheets: leave types, separated by |.' }
 ];
 
 /** Adds any setting rows that are missing; never changes a Value that is already there. */
@@ -1481,41 +1433,4 @@ function seedPolicies_() {
   const sh = ssFor_('Policies').getSheetByName('Policies');
   if (!sh || sh.getLastRow() > 1) return false;
   return seedIfEmpty_(sh, POLICY_SEED);
-}
-
-// ---------------------------------------------------------------------------
-// Excel link for Time Sheets: makes the secret key and shows the three web addresses.
-// ---------------------------------------------------------------------------
-function excelLinks_(baseUrl, key) {
-  return EXCEL_TABLES.map(t => ({ table: t, url: baseUrl + '?excel=' + t + '&key=' + key }));
-}
-
-function newExcelKey_() {
-  const key = (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, '');
-  PropertiesService.getScriptProperties().setProperty(EXCEL_KEY_PROP, key);
-  return key;
-}
-
-function createExcelLink() {
-  const ui = SpreadsheetApp.getUi();
-  let key = excelKey_();
-  if (key) {
-    const r = ui.alert('Excel link', 'There is already an Excel key. Make a NEW one? (Links already set up in Excel will stop working.)', ui.ButtonSet.YES_NO);
-    if (r === ui.Button.YES) key = newExcelKey_();
-  } else {
-    key = newExcelKey_();
-  }
-  // The address the app itself uses. Google can report a different (older) deployment here, so ask and remember it.
-  const props = PropertiesService.getScriptProperties();
-  const asked = ui.prompt('Web app address',
-    'Paste the web app address the app uses (the one ending in /exec: the same address that is in the app\'s server setting).',
-    ui.ButtonSet.OK_CANCEL);
-  if (asked.getSelectedButton() !== ui.Button.OK) return;
-  const base = asked.getResponseText().trim().split('?')[0];
-  if (!/^https:\/\/script\.google\.com\/.+\/exec$/.test(base)) { ui.alert('Not changed', 'That does not look like a web app address ending in /exec.', ui.ButtonSet.OK); return; }
-  props.setProperty('EXCEL_BASE_URL', base);
-  ui.alert('Excel links for Time Sheets',
-    'In Excel: Data > From Web, paste one address, and repeat for each table. Keep these addresses private: anyone with one can read the timesheets.\n\n' +
-    excelLinks_(base, key).map(l => l.table + ':\n' + l.url).join('\n\n') +
-    '\n\n(If Excel says 404 Not Found, the address above is not the one the app uses.)', ui.ButtonSet.OK);
 }

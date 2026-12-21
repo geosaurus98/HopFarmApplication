@@ -91,7 +91,7 @@ test('login by username or email, checks code and active flag; never returns acc
   const g = createSeededGas();
   const byName = g.post({ action: 'login', login: ' Lee ', code: '333333' });
   assert.equal(byName.ok, true);
-  assert.deepEqual(byName.user, { UserEmail: 'lab@farm.nz', Username: 'lee', FullName: 'Lee Analyst', Role: 'User', Sections: ['Mites', 'Plant Health', 'Time Sheets', 'Health & Safety'], Active: true });
+  assert.deepEqual(byName.user, { UserEmail: 'lab@farm.nz', Username: 'lee', FullName: 'Lee Analyst', Role: 'User', Sections: ['Mites', 'Plant Health', 'Health & Safety'], Active: true });
   const ok = g.post({ action: 'login', login: 'LAB@farm.nz ', code: '333333' });
   assert.equal(ok.ok, true);
   assert.equal(ok.user.Role, 'User');
@@ -591,9 +591,9 @@ test('sections: people only reach the parts of the app they are given', () => {
   const save = (user) => g.post({ action: 'saveUser', ...ADMIN, isNew: true, user });
   const p = save({ UserEmail: 'pat@farm.nz', Username: 'pat', FullName: 'Pat Plants', Role: 'Collector', Sections: ['Plant Health'], AccessCode: '515151' });
   assert.equal(p.ok, true, p.error);
-  assert.deepEqual(p.user.Sections, ['Plant Health', 'Time Sheets', 'Health & Safety']);
+  assert.deepEqual(p.user.Sections, ['Plant Health', 'Health & Safety']);
   const PAT = { login: 'pat', code: '515151' };
-  assert.deepEqual(g.post({ action: 'login', ...PAT }).user.Sections, ['Plant Health', 'Time Sheets', 'Health & Safety']);
+  assert.deepEqual(g.post({ action: 'login', ...PAT }).user.Sections, ['Plant Health', 'Health & Safety']);
   assert.match(push(g, PAT, [newSample('sample-0001', { CollectorEmail: 'pat@farm.nz' })]).results[0].error, /does not have access to Mite Monitoring/);
   assert.equal(push(g, PAT, [plantCheck('check-0001', { InspectorEmail: 'pat@farm.nz' })]).results[0].ok, true);
   push(g, LAB, [newSample('sample-0002', { CollectorEmail: 'lab@farm.nz' })]);
@@ -609,7 +609,7 @@ test('sections: people only reach the parts of the app they are given', () => {
   assert.equal(g.post({ action: 'pull', ...MAX }).plantChecks.length, 0);
   assert.match(save({ UserEmail: 'nil@farm.nz', Username: 'nil', FullName: 'No One', Role: 'Collector', Sections: [] }).error, /at least one section/);
   // Existing users with a blank Sections cell keep everything.
-  assert.deepEqual(g.post({ action: 'login', login: 'cole', code: '222222' }).user.Sections, ['Mites', 'Plant Health', 'Time Sheets', 'Health & Safety']);
+  assert.deepEqual(g.post({ action: 'login', login: 'cole', code: '222222' }).user.Sections, ['Mites', 'Plant Health', 'Health & Safety']);
 });
 
 test('plant pick-lists and export columns match between server and app', async () => {
@@ -903,7 +903,7 @@ test('Trainees: Health & Safety only, pick their name on a tablet; new self-adde
   const save = (user, isNew = false) => g.post({ action: 'saveUser', ...ADMIN, isNew, user });
   let s = save({ UserEmail: sam.UserEmail, Username: sam.Username, FullName: 'Sam New', Role: 'User', Active: true, Sections: ['Mites', 'Plant Health'] });
   assert.equal(s.ok, true, s.error);
-  assert.deepEqual(s.user.Sections, ['Mites', 'Plant Health', 'Time Sheets', 'Health & Safety']);
+  assert.deepEqual(s.user.Sections, ['Mites', 'Plant Health', 'Health & Safety']);
   s = save({ UserEmail: 'tia@farm.nz', Username: 'tia', FullName: 'Tia Trainee', Role: 'trainee', Sections: ['Plant Health'] }, true);
   assert.equal(s.ok, true, s.error);
   assert.equal(s.user.Role, 'Trainee');
@@ -1322,224 +1322,18 @@ test('Policies: seeded with the 14, read records per version, visitors see two, 
   assert.ok(sum.notRead.length > 0);
 });
 
-test('Time sheets: a day with split and past-midnight shifts is saved, warned about, flagged when edited later, and closed periods need a reason', () => {
+test('Time Sheets and Leave are not live: no tabs, columns or settings are created, and the actions and Excel feed are gone', () => {
   const g = createSeededGas({ split: true });
-  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Pacific/Auckland' }).format(new Date());
-  const cfg = g.post({ action: 'timesheetConfig', ...COL });
-  assert.equal(cfg.ok, true, 'config: ' + cfg.error);
-  assert.ok(cfg.tasks.includes('Weed Spraying') && cfg.leaveTypes.includes('Sick Leave') && cfg.places.includes('Smoko Room'));
-  const day = { date: today, shifts: [{ start: '06:00', finish: '11:00', breakMinutes: 0 }, { start: '19:00', finish: '04:00', breakMinutes: 30 }],
-    tasks: [{ task: 'Weed Spraying', block: 'All', hours: 10 }], comment: 'Public holiday' };
-  let r = g.post({ action: 'timesheetSave', ...COL, day });
-  assert.equal(r.ok, true, 'save: ' + r.error);
-  assert.equal(r.day.worked, 13.5);
-  assert.deepEqual(r.day.warnings, ['Allocation short 3.5 hrs']);
-  assert.equal(r.day.edited, false);
-  assert.equal(g.table('TimesheetShifts', g.setup).length, 2);
-  assert.equal(g.table('TimesheetTasks', g.setup).length, 1);
-  // Changing it the same day replaces the rows and is not flagged.
-  r = g.post({ action: 'timesheetSave', ...COL, day: { ...day, tasks: [{ task: 'Weed Spraying', block: 'All', hours: 13.5 }] } });
-  assert.equal(r.day.edited, false);
-  assert.deepEqual(r.day.warnings, []);
-  assert.equal(g.table('Timesheets', g.setup).length, 1);
-  assert.equal(g.table('TimesheetTasks', g.setup).length, 1);
-  // Reading back: own days only; others cannot ask for someone else's.
-  let list = g.post({ action: 'timesheetList', ...COL, from: today, to: today });
-  assert.equal(list.days.length, 1);
-  assert.equal(list.days[0].shifts[1].finish, '04:00');
-  assert.equal(g.post({ action: 'timesheetList', ...COL, from: today, to: today, person: ADMIN.email }).ok, false);
-  assert.equal(g.post({ action: 'timesheetList', ...ADMIN, from: today, to: today, person: '*' }).days.length, 1);
-  // Bad input is refused in plain words.
-  assert.match(g.post({ action: 'timesheetSave', ...COL, day: { date: today, shifts: [{ start: '07:00', finish: '' }] } }).error, /both a start and a finish/);
-  assert.match(g.post({ action: 'timesheetSave', ...COL, day: { date: today } }).error, /Enter times/);
-  assert.match(g.post({ action: 'timesheetSave', ...COL, day: { date: today, leaveType: 'Holiday' } }).error, /leave type/);
-  // Leave on its own.
-  r = g.post({ action: 'timesheetSave', ...COL, day: { date: '2099-01-01', leaveType: 'Sick Leave', leaveDays: 0.5, shifts: [{ start: '08:00', finish: '12:00', breakMinutes: 0 }], tasks: [{ task: 'Cleaning', hours: 4 }] } });
-  assert.equal(r.ok, true, r.error);
-  // A closed pay period needs a reason; the day is then marked and the change logged.
-  const old = { date: '2026-01-06', shifts: [{ start: '07:00', finish: '15:00', breakMinutes: 30 }], tasks: [{ task: 'Cleaning', block: 'Kiln 1', hours: 7.5 }] };
-  r = g.post({ action: 'timesheetSave', ...COL, day: old });
-  assert.match(r.error, /Say why/);
-  r = g.post({ action: 'timesheetSave', ...COL, day: { ...old, lateReason: 'Forgot' } });
-  assert.equal(r.ok, true, r.error);
-  assert.equal(r.day.entryStatus, 'Late entry');
-  r = g.post({ action: 'timesheetSave', ...COL, day: { ...old, tasks: [{ task: 'Cleaning', block: 'Kiln 1', hours: 7 }], lateReason: 'Wrong hours' } });
-  assert.equal(r.day.entryStatus, 'Change requested');
-  assert.equal(r.day.edited, true);
-  assert.ok(g.table('AuditLog', g.setup).some((a) => a.TableName === 'Timesheets' && /Wrong hours/.test(a.Summary)));
-});
-
-test('Excel feed: needs the secret key, serves the three time sheet tables as CSV, and cannot read anything else', () => {
-  const g = createSeededGas({ split: true });
-  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Pacific/Auckland' }).format(new Date());
-  assert.equal(g.post({ action: 'timesheetSave', ...COL, day: { date: today, comment: 'Stat, "quoted"', shifts: [{ start: '07:00', finish: '15:30', breakMinutes: 30 }],
-    tasks: [{ task: 'Cleaning', block: 'Kiln 1', hours: 8 }] } }).ok, true);
-  const get = (p) => g.gs.doGet({ parameter: p }).getContent();
-  // No key made yet: nothing is served.
-  assert.equal(get({ excel: 'Timesheets', key: '' }), 'Not found.');
-  const key = g.gs.newExcelKey_();
-  assert.ok(key.length >= 32);
-  assert.equal(get({ excel: 'Timesheets', key: 'wrong' }), 'Not found.');
-  assert.equal(get({ excel: 'Users', key }), 'Not found.');
-  const sheet = get({ excel: 'Timesheets', key }).trim().split('\r\n');
-  assert.match(sheet[0], /^TimesheetID,Name,WorkDate,/);
-  assert.equal(sheet.length, 2);
-  assert.match(sheet[1], new RegExp(`^Cole Collector ${today},Cole Collector,${today},`));
-  assert.equal(get({ excel: 'Timesheets', key }).includes('@'), false, 'no email addresses in the Excel feed');
-  assert.match(sheet[1], /"Stat, ""quoted"""/);
-  const shifts = get({ excel: 'TimesheetShifts', key }).trim().split('\r\n');
-  assert.match(shifts[1], /^Cole Collector .* shift 1,Cole Collector .*,Cole Collector,.*,1,07:00,15:30,30,8$/);
-  // Payroll: one row per person per day with shifts and tasks together.
-  g.post({ action: 'timesheetSave', ...COL, day: { date: today, comment: 'Stat', shifts: [{ start: '06:00', finish: '10:00', breakMinutes: 0 }, { start: '14:00', finish: '18:00', breakMinutes: 15 }, { start: '20:00', finish: '22:00', breakMinutes: 0 }, { start: '23:00', finish: '23:30', breakMinutes: 0 }],
-    tasks: [{ task: 'Cleaning', block: 'Kiln 1', hours: 4 }, { task: 'Weed Spraying', block: 'All', hours: 6 }] } });
-  const pay = get({ excel: 'Payroll', key }).trim().split('\r\n');
-  assert.equal(pay.length, 2);
-  assert.match(pay[0], /^Name,WorkDate,Weekday,LeaveType,LeaveDays,Shift1Start,Shift1Finish,Shift1BreakMin,Shift2Start/);
-  assert.match(pay[1], new RegExp(`^Cole Collector,${today},[A-Z][a-z]{2},,,06:00,10:00,0,14:00,18:00,15,20:00,22:00,0,23:00-23:30 \\(break 0 min\\),15,`));
-  assert.match(pay[1], /Cleaning \(Kiln 1\) 4h; Weed Spraying \(All\) 6h/);
-  assert.equal(get({ excel: 'Payroll', key }).includes('@'), false);
-  assert.equal(get({ excel: 'Payroll', key, to: '2000-01-01' }).trim().split('\r\n').length, 1);
-  assert.equal(get({ excel: 'TimesheetTasks', key }).trim().split('\r\n').length, 3); // header + the two task lines saved above
-  // Date range.
-  assert.equal(get({ excel: 'Timesheets', key, from: '2099-01-01' }).trim().split('\r\n').length, 1);
-  // The normal API address still answers.
-  assert.equal(JSON.parse(g.gs.doGet().getContent()).ok, true);
-  assert.equal(g.gs.excelLinks_('https://x/exec', key)[3].url, `https://x/exec?excel=TimesheetTasks&key=${key}`);
-});
-
-test('Leave: requests count working days (holidays, half days), are emailed, approved only by the owner, and can be withdrawn', () => {
-  const g = createSeededGas({ split: true });
-  const req = (extra = {}) => ({ requestId: 'leave-req-' + Math.random().toString(36).slice(2, 10), type: 'Annual Leave', first: '2027-02-01', last: '2027-02-05', ...extra });
-  const send = (r, auth = COL) => g.post({ action: 'leaveRequest', ...auth, request: r });
-  // Mon 1 Feb 2027 is the Nelson Anniversary: Tue to Fri = 4 working days.
-  let r = send(req());
-  assert.equal(r.ok, true, r.error);
-  assert.equal(r.request.days, 4);
-  assert.equal(r.request.returnDate, '2027-02-09'); // Mon 8 Feb is Waitangi Day (observed)
-  assert.equal(r.request.status, 'Pending');
-  assert.equal(g.mail.sent.length, 1);
-  assert.deepEqual(g.mail.sent[0].to.split(','), ['admin@nelsonlakeshops.nz']);
-  // Half day at the start and end only.
-  r = send(req({ first: '2027-02-02', last: '2027-02-03', firstHalf: true, lastHalf: true }));
-  assert.equal(r.request.days, 1);
-  r = send(req({ first: '2027-02-02', last: '2027-02-02', firstHalf: true }));
-  assert.equal(r.request.days, 0.5);
-  // Duplicate sends are kept once.
-  const dup = req({ first: '2027-03-01', last: '2027-03-02' });
-  send(dup); assert.equal(send(dup).duplicate, true);
-  // Plain words for mistakes.
-  assert.match(send(req({ type: 'Holiday' })).error, /leave type/);
-  assert.match(send(req({ first: '2027-02-05', last: '2027-02-02' })).error, /cannot be before/);
-  assert.match(send(req({ first: '2027-02-06', last: '2027-02-07' })).error, /No working days/);
-  // A person sees only their own; the owner sees all and the waiting list.
-  assert.equal(g.post({ action: 'leaveList', ...COL, scope: 'mine' }).requests.length, 4);
-  assert.equal(g.post({ action: 'leaveList', ...COL, scope: 'pending' }).ok, false);
-  const pending = g.post({ action: 'leaveList', ...ADMIN, scope: 'pending' }).requests;
-  assert.equal(pending.length, 4);
-  assert.equal(g.post({ action: 'leaveList', ...ADMIN, scope: 'mine' }).requests.length, 0);
-  // Only the owner decides, once.
-  const id = pending[0].id;
-  assert.equal(g.post({ action: 'leaveDecide', ...COL, id, decision: 'approve' }).ok, false);
-  r = g.post({ action: 'leaveDecide', ...ADMIN, id, decision: 'approve', note: 'Enjoy' });
-  assert.equal(r.request.status, 'Approved');
-  assert.equal(r.request.approverNote, 'Enjoy');
-  assert.match(g.post({ action: 'leaveDecide', ...ADMIN, id, decision: 'decline' }).error, /already been approved/);
-  // Withdrawing approved leave tells the owner's address; someone else's request cannot be withdrawn.
-  const mailBefore = g.mail.sent.length;
-  assert.equal(g.post({ action: 'leaveCancel', ...LAB, id }).ok, false);
-  r = g.post({ action: 'leaveCancel', ...COL, id });
-  assert.equal(r.request.status, 'Cancelled');
-  assert.equal(g.mail.sent.length, mailBefore + 1);
-  assert.match(g.post({ action: 'leaveCancel', ...COL, id }).error, /already cancelled/);
-  // Past dates are recorded after the fact and flagged.
-  r = send(req({ first: '2026-12-01', last: '2026-12-02', type: 'Sick Leave' }));
-  assert.equal(r.request.pastDated, true);
-  assert.equal(g.table('LeaveRequests', g.setup).length, 5);
-  // The timesheet config carries the holidays.
-  assert.ok(g.post({ action: 'timesheetConfig', ...COL }).holidays.some((h) => h.date === '2027-02-01' && /Nelson/.test(h.name)));
-});
-
-test('Needs Attention lists late timesheet entries and leave waiting too long', () => {
-  const g = createSeededGas({ split: true });
-  assert.equal(g.post({ action: 'attention', ...ADMIN }).issues.some((i) => i.table === 'Timesheets'), false);
-  const old = { date: '2026-01-06', shifts: [{ start: '07:00', finish: '15:00', breakMinutes: 30 }], tasks: [{ task: 'Cleaning', block: 'Kiln 1', hours: 7.5 }] };
-  assert.equal(g.post({ action: 'timesheetSave', ...COL, day: { ...old, lateReason: 'Forgot to fill it in' } }).ok, true);
-  let issues = g.post({ action: 'attention', ...ADMIN }).issues.filter((i) => i.table === 'Timesheets');
-  assert.equal(issues.length, 1);
-  assert.equal(issues[0].severity, 'WARN');
-  assert.match(issues[0].record, /Cole Collector · timesheet for 2026-01-06/);
-  assert.match(issues[0].issue, /Late entry after the pay period closed: Forgot to fill it in/);
-  // An on-time day is not listed.
-  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Pacific/Auckland' }).format(new Date());
-  g.post({ action: 'timesheetSave', ...COL, day: { date: today, leaveType: 'Sick Leave' } });
-  assert.equal(g.post({ action: 'attention', ...ADMIN }).issues.filter((i) => i.table === 'Timesheets').length, 1);
-  // Old late entries drop off after 30 days.
-  const tsSheet = g.setup.sheets.Timesheets.data;
-  const upd = tsSheet[0].indexOf('UpdatedAt');
-  tsSheet[1][upd] = new Date(Date.now() - 40 * 86400000);
-  assert.equal(g.post({ action: 'attention', ...ADMIN }).issues.filter((i) => i.table === 'Timesheets').length, 0);
-  // Leave waiting more than a week.
-  g.post({ action: 'leaveRequest', ...COL, request: { requestId: 'leave-wait-1', type: 'Annual Leave', first: '2027-03-01', last: '2027-03-02' } });
-  assert.equal(g.post({ action: 'attention', ...ADMIN }).issues.filter((i) => i.table === 'LeaveRequests').length, 0);
-  const lv = g.setup.sheets.LeaveRequests.data;
-  lv[1][lv[0].indexOf('AppliedAt')] = new Date(Date.now() - 9 * 86400000);
-  issues = g.post({ action: 'attention', ...ADMIN }).issues.filter((i) => i.table === 'LeaveRequests');
-  assert.equal(issues.length, 1);
-  assert.match(issues[0].issue, /waiting for approval for 9 days/);
-});
-
-test('Leave: the same request sent twice (a double tap, or two tablets) is kept once', () => {
-  const g = createSeededGas({ split: true });
-  const base = { type: 'Annual Leave', first: '2027-03-01', last: '2027-03-03' };
-  assert.equal(g.post({ action: 'leaveRequest', ...COL, request: { requestId: 'leave-tap-0001', ...base } }).duplicate, undefined);
-  const again = g.post({ action: 'leaveRequest', ...COL, request: { requestId: 'leave-tap-0002', ...base } });
-  assert.equal(again.ok, true);
-  assert.equal(again.duplicate, true);
-  assert.equal(g.table('LeaveRequests', g.setup).length, 1);
-  assert.equal(g.mail.sent.length, 1);
-  // Different dates are a different request.
-  g.post({ action: 'leaveRequest', ...COL, request: { requestId: 'leave-tap-0003', ...base, last: '2027-03-04' } });
-  assert.equal(g.table('LeaveRequests', g.setup).length, 2);
-});
-
-test('Time sheets: clearing a day removes it (open period) or keeps a change request (closed period)', () => {
-  const g = createSeededGas({ split: true });
-  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Pacific/Auckland' }).format(new Date());
-  const day = { date: today, shifts: [{ start: '07:00', finish: '15:00', breakMinutes: 30 }], tasks: [{ task: 'Cleaning', block: 'Kiln 1', hours: 7.5 }] };
-  g.post({ action: 'timesheetSave', ...COL, day });
-  g.post({ action: 'timesheetSave', ...ADMIN, day });
-  let r = g.post({ action: 'timesheetClear', ...COL, date: today });
-  assert.equal(r.ok, true, r.error);
-  assert.equal(g.table('Timesheets', g.setup).length, 1, 'only Cole\'s day goes');
-  assert.equal(g.table('TimesheetShifts', g.setup).length, 1);
-  assert.equal(g.table('TimesheetTasks', g.setup).length, 1);
-  assert.ok(g.table('AuditLog', g.setup).some((a) => a.TableName === 'Timesheets' && /Day cleared/.test(a.Summary)));
-  assert.equal(g.post({ action: 'timesheetClear', ...COL, date: today }).nothing, true);
-  // A closed pay period: a reason is needed and an empty change request stays for payroll.
-  const old = { date: '2026-01-06', shifts: [{ start: '07:00', finish: '15:00', breakMinutes: 30 }], tasks: [{ task: 'Cleaning', block: 'Kiln 1', hours: 7.5 }] };
-  g.post({ action: 'timesheetSave', ...COL, day: { ...old, lateReason: 'Forgot' } });
-  assert.match(g.post({ action: 'timesheetClear', ...COL, date: '2026-01-06' }).error, /Say why/);
-  r = g.post({ action: 'timesheetClear', ...COL, date: '2026-01-06', lateReason: 'Entered on the wrong day' });
-  assert.equal(r.kept, true);
-  const left = g.table('Timesheets', g.setup).find((x) => x.WorkDate === '2026-01-06');
-  assert.equal(left.EntryStatus, 'Change requested');
-  assert.match(left.LateReason, /Day cleared: Entered on the wrong day/);
-  assert.equal(Number(left.WorkedHours), 0);
-  assert.equal(g.table('TimesheetShifts', g.setup).filter((x) => x.WorkDate === '2026-01-06').length, 0);
-});
-
-test('Excel Leave feed: every request in the range, by name', () => {
-  const g = createSeededGas({ split: true });
-  g.post({ action: 'leaveRequest', ...COL, request: { requestId: 'leave-xl-0001', type: 'Annual Leave', first: '2027-02-02', last: '2027-02-04', note: 'Trip' } });
-  const id = g.post({ action: 'leaveList', ...ADMIN, scope: 'pending' }).requests[0].id;
-  g.post({ action: 'leaveDecide', ...ADMIN, id, decision: 'approve', note: 'Enjoy' });
-  const key = g.gs.newExcelKey_();
-  const get = (p) => g.gs.doGet({ parameter: p }).getContent();
-  const rows = get({ excel: 'Leave', key }).trim().split('\r\n');
-  assert.match(rows[0], /^Name,LeaveType,Status,FirstDay,LastDay,/);
-  assert.equal(rows.length, 2);
-  assert.match(rows[1], /^Cole Collector,Annual Leave,Approved,2027-02-02,2027-02-04,FALSE,FALSE,3,2027-02-05,FALSE,.*,Ana Admin,.*,Enjoy,Trip$/);
-  assert.equal(get({ excel: 'Leave', key }).includes('@'), false);
-  assert.equal(get({ excel: 'Leave', key, from: '2027-03-01' }).trim().split('\r\n').length, 1);
-  assert.equal(get({ excel: 'Leave', key, to: '2027-02-02' }).trim().split('\r\n').length, 2);
+  g.gs.setupHopFarmWorkbook();
+  const tabs = [...Object.keys(g.setup.sheets), ...Object.keys(g.sheets)];
+  assert.deepEqual(tabs.filter((t) => /timesheet|leave/i.test(t)), [], 'no Time Sheets or Leave tabs');
+  assert.deepEqual(Object.keys(g.gs.SCHEMA).filter((t) => /timesheet|leave/i.test(t)), []);
+  const keys = g.setup.sheets.Settings.data.slice(1).map((r) => r[0]);
+  assert.deepEqual(keys.filter((k) => /timesheet|leave|fortnight|holiday/i.test(k)), [], 'no Time Sheets or Leave settings rows');
+  assert.equal(g.gs.SETTING_DEFAULTS.some((d) => /timesheet|leave|fortnight|holiday/i.test(d.Key)), false);
+  for (const action of ['timesheetConfig', 'timesheetSave', 'timesheetList', 'timesheetClear', 'leaveRequest', 'leaveList', 'leaveCancel', 'leaveDecide']) {
+    assert.equal(g.post({ action, ...ADMIN }).ok, false, `${action} must not exist`);
+  }
+  const feed = g.gs.doGet({ parameter: { excel: 'Payroll', key: 'x' } });
+  assert.doesNotMatch(String(feed.getContent ? feed.getContent() : feed), /Not found|TimesheetID/, 'no Excel feed (the normal status reply is returned)');
 });

@@ -215,9 +215,9 @@ test('plant check: validation', () => {
 });
 
 test('plant check: sections, edit rights, series and stage timeline', () => {
-  assert.deepEqual(L.userSections({ Role: 'Collector', Sections: '' }), ['Mites', 'Plant Health', 'Time Sheets', 'Health & Safety']);
-  assert.deepEqual(L.userSections({ Role: 'Collector', Sections: ['Plant Health'] }), ['Plant Health', 'Time Sheets', 'Health & Safety']);
-  assert.deepEqual(L.userSections({ Role: 'Administrator', Sections: ['Mites'] }), ['Mites', 'Plant Health', 'Time Sheets', 'Health & Safety']);
+  assert.deepEqual(L.userSections({ Role: 'Collector', Sections: '' }), ['Mites', 'Plant Health', 'Health & Safety']);
+  assert.deepEqual(L.userSections({ Role: 'Collector', Sections: ['Plant Health'] }), ['Plant Health', 'Health & Safety']);
+  assert.deepEqual(L.userSections({ Role: 'Administrator', Sections: ['Mites'] }), ['Mites', 'Plant Health', 'Health & Safety']);
   const now = Date.parse('2026-11-15T00:00:00Z');
   const mine = { InspectorEmail: 'a@x', CreatedAt: '2026-11-10T00:00:00Z' };
   const user = { UserEmail: 'a@x', Role: 'Collector', Sections: ['Plant Health'] };
@@ -329,42 +329,10 @@ test('levels: Trainee < User < Admin < Owner; Trainees get Health & Safety only'
   assert.deepEqual(L.userSections({ Role: 'Trainee', Sections: 'Mites, Plant Health' }), ['Health & Safety']);
   assert.equal(L.hasSection({ Role: 'trainee' }, 'Plant Health'), false);
   assert.equal(L.hasSection({ Role: 'trainee' }, 'Mites'), false);
-  assert.equal(L.hasSection({ Role: 'trainee' }, 'Time Sheets'), false);
-  assert.deepEqual(L.userSections({ Role: 'User', Sections: '' }), ['Mites', 'Plant Health', 'Time Sheets', 'Health & Safety']);
+  assert.equal(L.hasSection({ Role: 'trainee' }, 'Mites'), false);
+  assert.deepEqual(L.userSections({ Role: 'User', Sections: '' }), ['Mites', 'Plant Health', 'Health & Safety']);
   assert.deepEqual(L.userSections({ Role: 'Admin' }), [...L.ALL_SECTIONS]);
   assert.deepEqual(['Trainee', 'User', 'Admin', 'Owner'].map(L.isWorkerRole), [true, true, false, false]);
   assert.equal(L.can('Trainee', 'createSample'), true);
   assert.equal(L.can('Trainee', 'reports'), false);
-});
-
-test('time sheet hours, warnings and pay periods', () => {
-  assert.equal(L.shiftHours('07:00', '16:00', 30), 8.5);
-  assert.equal(L.shiftHours('19:00', '04:00', 0), 9); // past midnight
-  assert.equal(L.shiftHours('07:00', '18:00', 60), 10);
-  const split = L.checkDay({ shifts: [{ start: '06:00', finish: '11:00', breakMinutes: 0 }, { start: '17:00', finish: '22:00', breakMinutes: 0 }], tasks: [{ task: 'Cleaning', hours: 10 }] });
-  assert.equal(split.worked, 10);
-  assert.deepEqual(split.warnings, []);
-  assert.deepEqual(L.checkDay({ shifts: [{ start: '07:00', finish: '15:00', breakMinutes: 0 }], tasks: [{ task: 'Cleaning', hours: 6.1 }] }).warnings,
-    ['Break time?', 'Allocation short 2 hrs']);
-  assert.deepEqual(L.checkDay({ shifts: [{ start: '07:00', finish: '12:00', breakMinutes: 0 }], tasks: [{ task: 'Cleaning', hours: 6 }] }).warnings, ['Over allocated 1 hrs']);
-  const f = L.fortnightOf('2026-12-13', '2026-12-07', '08:00');
-  assert.deepEqual(f, { start: '2026-12-07', end: '2026-12-20', deadline: '2026-12-21 08:00' });
-  assert.equal(L.fortnightOf('2026-12-07', '2026-12-07').start, '2026-12-07');
-  assert.equal(L.fortnightOf('2026-12-20', '2026-12-07').end, '2026-12-20');
-  assert.equal(L.fortnightOf('2026-12-21', '2026-12-07').start, '2026-12-21');
-  assert.equal(L.isPeriodClosed('2026-12-20', '2026-12-21 07:59', '2026-12-07', '08:00'), false);
-  assert.equal(L.isPeriodClosed('2026-12-20', '2026-12-21 08:01', '2026-12-07', '08:00'), true);
-});
-
-test('leave working days, half days and return date', () => {
-  const hol = [{ date: '2027-02-01', name: 'Nelson Anniversary Day' }];
-  assert.equal(L.leaveWorkingDays('2027-02-01', '2027-02-05', false, false, hol), 4);
-  assert.equal(L.leaveWorkingDays('2027-02-01', '2027-02-05', false, false, []), 5);
-  assert.equal(L.leaveWorkingDays('2027-02-02', '2027-02-03', true, true, hol), 1);
-  assert.equal(L.leaveWorkingDays('2027-02-02', '2027-02-02', true, false, hol), 0.5);
-  assert.equal(L.leaveWorkingDays('2027-02-06', '2027-02-07', false, false, hol), 0);
-  assert.equal(L.leaveReturnDate('2027-02-05', hol), '2027-02-08');
-  assert.equal(L.leaveReturnDate('2027-02-05', [{ date: '2027-02-08' }]), '2027-02-09');
-  assert.deepEqual(L.leaveDaysCovered({ first: '2027-02-04', last: '2027-02-09', lastHalf: true }, []),
-    [{ date: '2027-02-04', half: false }, { date: '2027-02-05', half: false }, { date: '2027-02-08', half: false }, { date: '2027-02-09', half: true }]);
 });

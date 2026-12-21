@@ -226,7 +226,7 @@ test('plant health: weekly bay check offline, conditional questions, sync, repor
     await page.click('button:has-text("Add person")');
     await page.waitForSelector('#noCodeNote');
     await pickName('Pat Plants');
-    assert.ok(await page.isVisible('#goHs') && await page.isVisible('#goTimesheets'), 'every User has H&S and Time Sheets');
+    assert.ok(await page.isVisible('#goHs') && !(await page.isVisible('#goTimesheets')), 'every User has H&S, and Time Sheets is not live yet');
     await page.click('#goPlants');
     await page.waitForSelector('text=New Plant Check');
     assert.equal(await page.isVisible('text=New Mite Sample'), false);

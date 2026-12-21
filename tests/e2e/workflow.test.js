@@ -84,9 +84,9 @@ test('shared tablet: collect offline, analyse leaf by leaf, complete, admin repo
     assert.equal(await page.isVisible('text=Manage Users'), false, 'owners only');
     await page.waitForSelector('#syncBadge:has-text("All synced")');
 
-    // Home: one coloured button per section, for a User: Time Sheets, H&S, Mites, Plant Health.
+    // Home: one coloured button per section, for a User: H&S, Mites, Plant Health.
     assert.deepEqual(await page.$$eval('.tile.section-tile .tile-title', (t) => t.map((x) => x.textContent)),
-      ['Time Sheets', 'H&S Reporting', 'Mite Monitoring', 'Plant Health']);
+      ['H&S Reporting', 'Mite Monitoring', 'Plant Health']);
     await shot('01b-main-menu');
     await page.click('#goMites');
     await page.waitForSelector('text=New Mite Sample');

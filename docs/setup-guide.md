@@ -75,7 +75,7 @@ can add themselves on a set-up tablet. You rarely need to edit this tab by hand.
   - **Trainee**: new starters. Health & Safety Reporting only. Taps their name on
     a set-up tablet; no code needed. People who add themselves with **New User**
     start as Trainees. The owner moves them up to User when they're ready.
-  - **User**: Health & Safety and Time Sheets, plus Mite Monitoring and Plant
+  - **User**: Health & Safety, plus Mite Monitoring and Plant
     Health (the owner can switch those two off). Reopens their own mite
     analyses for 31 days. Taps their name on a set-up tablet; no code needed.
   - **Admin**: everything a User does, plus all completed samples, all samples,
