@@ -2,7 +2,7 @@ import * as db from './db.js';
 import * as L from './logic.js';
 import { STATUS, COUNT_FIELDS, can } from './logic.js';
 import { api, sync, syncSoon, onStatus, refreshCounts, startAutoSync, fetchLeaves, AuthError, OfflineError, getStatus } from './sync.js';
-import { h, svg, mount, toast, savesOnce, confirmDialog, choiceDialog, contentDialog, fmtDate, fmtDateTime, fmtAgo, pct, field, statusPill, progressBar, clearErrorsOnEdit } from './ui.js';
+import { h, svg, mount, toast, toastOnNavigate, savesOnce, confirmDialog, choiceDialog, contentDialog, fmtDate, fmtDateTime, fmtAgo, pct, field, statusPill, progressBar, clearErrorsOnEdit } from './ui.js';
 import { DEFAULT_API_URL, APP_VERSION, IS_LIVE_APP, LIVE_API_URL, PREVIOUS_API_URLS, MOVED_API_URLS } from './config.js';
 import { initPlant, plantRoutes } from './plant.js';
 import { initRegister } from './register.js';
@@ -51,7 +51,7 @@ async function boot() {
   renderHeader();
   onStatus(renderSyncBadge);
   await refreshCounts();
-  window.addEventListener('hashchange', render);
+  window.addEventListener('hashchange', () => { toastOnNavigate(); render(); });
   const runSync = startAutoSync(() => showAuthBanner());
   await render();
   if (session && navigator.onLine) {

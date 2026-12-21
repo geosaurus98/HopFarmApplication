@@ -95,6 +95,13 @@ test('double taps save one record (sample, leaf, plant check, completion)', { ti
     const checks = await readStore(page, 'plantChecks');
     assert.equal(checks.length, 1, 'one plant check saved');
 
+    // ---- The saved message goes once the person moves on ----
+    await page.waitForSelector('#toast.show');
+    await page.waitForTimeout(900);
+    await page.goto(`${url}/#/sync`);
+    await page.waitForSelector('#syncNow');
+    assert.equal(await page.$('#toast.show'), null, 'the saved message is not left over the next screen');
+
     assert.deepEqual(errors, []);
   } finally {
     await browser.close();

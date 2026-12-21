@@ -69,9 +69,11 @@ export function savesOnce(fn) {
 }
 
 let toastTimer;
+let toastShownAt = 0;
 export function toast(message, kind = 'ok') {
   const el = document.getElementById('toast');
   el.textContent = message;
+  toastShownAt = Date.now();
   // Sit just under the header, however tall the test banner and header are on this screen.
   const place = () => {
     const header = document.getElementById('header');
@@ -82,6 +84,19 @@ export function toast(message, kind = 'ok') {
   el.className = `toast show ${kind}`;
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => { el.className = 'toast'; }, 3200);
+}
+
+/**
+ * Called on every change of screen. A message shown as a save leaves its screen
+ * (e.g. "Leaf 3 saved") stays for the screen it leads to, but once the person
+ * moves on again it goes, so it never sits over the next screen's Back button.
+ */
+export function toastOnNavigate(now = Date.now()) {
+  const el = typeof document !== 'undefined' && document.getElementById('toast');
+  if (!el || !el.classList.contains('show') || now - toastShownAt < 800) return false;
+  clearTimeout(toastTimer);
+  el.className = 'toast';
+  return true;
 }
 
 /** Promise-based confirm dialog with large buttons. Resolves true/false. */
