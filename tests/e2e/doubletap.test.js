@@ -71,6 +71,30 @@ test('double taps save one record (sample, leaf, plant check, completion)', { ti
     leaves = await readStore(page, 'leaves');
     assert.deepEqual(leaves.map((l) => l.LeafNumber).sort(), [1, 2], 'Enter twice saves leaf 2 once');
 
+
+    // ---- Complete analysis ----
+    await page.goto(`${url}/#/complete/${sampleId}`);
+    await page.waitForSelector('#EarlyCompletionReason');
+    const reasons = await page.$$eval('#EarlyCompletionReason option', (o) => o.map((x) => x.value).filter(Boolean));
+    await page.selectOption('#EarlyCompletionReason', reasons[0]);
+    await doubleSubmit(page, 'main form');
+    await page.waitForSelector('text=Analysis Complete');
+    await page.waitForTimeout(500);
+    const ops = await readStore(page, 'outbox');
+    assert.equal(ops.filter((o) => o.table === 'Samples' && o.patch.Status === 'Analysis Complete').length, 1, 'completed once');
+
+    // ---- Plant check ----
+    await page.goto(`${url}/#/plant/new`);
+    await page.waitForSelector('#BlockVarietyID');
+    await page.selectOption('#BlockVarietyID', blocks[0]);
+    await page.fill('#Row input, input#Row', '3');
+    await page.fill('#Bay input, input#Bay', '5');
+    await page.click('button:has-text("Spring Emergence")');
+    await doubleSubmit(page, 'form.plant-form');
+    await page.waitForTimeout(1200);
+    const checks = await readStore(page, 'plantChecks');
+    assert.equal(checks.length, 1, 'one plant check saved');
+
     assert.deepEqual(errors, []);
   } finally {
     await browser.close();

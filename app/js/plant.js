@@ -5,7 +5,7 @@
 import * as db from './db.js';
 import * as L from './logic.js';
 import { api, syncSoon, OfflineError, AuthError } from './sync.js';
-import { h, mount, toast, confirmDialog, contentDialog, fmtDate, field, clearErrorsOnEdit } from './ui.js';
+import { h, mount, toast, savesOnce, confirmDialog, contentDialog, fmtDate, field, clearErrorsOnEdit } from './ui.js';
 import { PLANT_HELP, sheetHelp, helpSection } from './help.js';
 
 let ctx; // shared helpers from app.js: { main, go, render, session, userNames, photoInput, photoView, notFound, weekBars, displayName }
@@ -210,7 +210,8 @@ async function viewPlantForm(id) {
 
   const form = h('form', { class: 'plant-form', novalidate: true });
   clearErrorsOnEdit(form);
-  form.addEventListener('submit', async (e) => {
+  // A quick second tap on Save must not store the check twice.
+  form.addEventListener('submit', savesOnce(async (e) => {
     e.preventDefault();
     const show = L.plantQuestions({ AvgBineHeightCm: avgH.input.value, GrowthStage: stage.getValue() });
     const num = (x) => (x.input.value.trim() === '' ? '' : Number(x.input.value));
@@ -262,7 +263,8 @@ async function viewPlantForm(id) {
         syncSoon();
       }
       toast('Changes saved.');
-      return ctx.go(`#/plant/${existing.CheckID}`);
+      ctx.go(`#/plant/${existing.CheckID}`);
+      return true;
     }
     const record = {
       CheckID: L.uuid(), ...values, InspectorEmail: me().UserEmail, CreatedAt: nowIso(),
@@ -272,7 +274,8 @@ async function viewPlantForm(id) {
     await db.saveChanges([{ table: 'PlantChecks', record, patch, isNew: true }], photos);
     syncSoon();
     savedScreen(record);
-  });
+    return true;
+  }));
 
   const section = (title, sub, ...children) => h('section', { class: 'card' }, h('h2', {}, title), sub ? h('p', { class: 'muted small' }, sub) : null, ...children);
 

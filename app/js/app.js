@@ -2,7 +2,7 @@ import * as db from './db.js';
 import * as L from './logic.js';
 import { STATUS, COUNT_FIELDS, can } from './logic.js';
 import { api, sync, syncSoon, onStatus, refreshCounts, startAutoSync, fetchLeaves, AuthError, OfflineError, getStatus } from './sync.js';
-import { h, svg, mount, toast, guarded, savesOnce, confirmDialog, choiceDialog, contentDialog, fmtDate, fmtDateTime, fmtAgo, pct, field, statusPill, progressBar, clearErrorsOnEdit } from './ui.js';
+import { h, svg, mount, toast, savesOnce, confirmDialog, choiceDialog, contentDialog, fmtDate, fmtDateTime, fmtAgo, pct, field, statusPill, progressBar, clearErrorsOnEdit } from './ui.js';
 import { DEFAULT_API_URL, APP_VERSION, IS_LIVE_APP, LIVE_API_URL, PREVIOUS_API_URLS, MOVED_API_URLS } from './config.js';
 import { initPlant, plantRoutes } from './plant.js';
 import { initRegister } from './register.js';
@@ -1298,7 +1298,7 @@ async function viewComplete(id) {
   const reasonText = h('input', { id: 'reasonText', type: 'text', placeholder: 'e.g. leaves too damaged to count' });
   const comments = h('textarea', { id: 'AnalysisComments', rows: 3, placeholder: 'Overall comments on this analysis (optional)' }, s.AnalysisComments || '');
 
-  const form = h('form', { class: 'card', onsubmit: complete, novalidate: true });
+  const form = h('form', { class: 'card', onsubmit: savesOnce(complete), novalidate: true });
   clearErrorsOnEdit(form);
 
   async function complete(e) {
@@ -1321,6 +1321,7 @@ async function viewComplete(id) {
     syncSoon();
     toast(`Sample ${s.SampleNumber} analysis complete.`);
     go(`#/sample/${id}`);
+    return true;
   }
 
   mount(main(),
