@@ -55,6 +55,11 @@ test('double taps save one record (sample, leaf, plant check, completion)', { ti
     // ---- Next leaf ----
     await page.goto(`${url}/#/leaf/${sampleId}/new`);
     await page.waitForSelector('.leaf-form');
+    // On a phone, Sample finished and Next leaf sit side by side, and the first four counts fit on screen.
+    const [fin, next] = await Promise.all(['#sampleFinished', '#nextLeaf'].map((sel) => page.$eval(sel, (e) => e.getBoundingClientRect().top)));
+    assert.ok(Math.abs(fin - next) < 4, 'leaf buttons on one row on a phone');
+    const counts = await page.$$eval('.leaf-form .count-grid:not(.beneficials) .counter', (els) => els.map((e) => e.getBoundingClientRect().bottom));
+    assert.ok(counts[3] < next, 'four counts are above the buttons without scrolling');
     await page.fill('#TetranychusCount', '3');
     await doubleSubmit(page, '.leaf-form');
     await page.waitForSelector('#leafNumber:has-text("2")');
