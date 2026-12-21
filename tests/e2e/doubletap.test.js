@@ -87,6 +87,9 @@ test('double taps save one record (sample, leaf, plant check, completion)', { ti
     await page.waitForTimeout(500);
     const ops = await readStore(page, 'outbox');
     assert.equal(ops.filter((o) => o.table === 'Samples' && o.patch.Status === 'Analysis Complete').length, 1, 'completed once');
+    // Result boxes two to a row on a phone
+    const tops = await page.$$eval('.stats .stat', (els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
+    assert.equal(tops[0], tops[1], 'first two result boxes share a row on a phone');
 
     // ---- Plant check ----
     await page.goto(`${url}/#/plant/new`);

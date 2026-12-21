@@ -584,3 +584,10 @@ th.divide, td.divide { border-left: 2px solid var(--muted); }
   .leaf-form .sticky-actions { flex-wrap: nowrap; gap: .5rem; padding-top: .5rem; }
   .leaf-form .sticky-actions .btn { flex: 1 1 0; min-height: 56px; padding: .4rem .5rem; font-size: 1rem; white-space: nowrap; }
 }
+/* Result boxes two to a row on phones (1.30.6); an odd last box takes the full row. */
+@media (max-width: 560px) {
+  .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; }
+  .stats > .stat:last-child:nth-child(odd) { grid-column: 1 / -1; }
+  .stat { padding: .5rem .65rem; }
+  .stat-value { font-size: 1.4rem; }
+}
