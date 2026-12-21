@@ -591,3 +591,8 @@ th.divide, td.divide { border-left: 2px solid var(--muted); }
   .stat { padding: .5rem .65rem; }
   .stat-value { font-size: 1.4rem; }
 }
+/* Fingertip-sized targets on phones (1.30.7): at least 44px each way. */
+@media (max-width: 560px) {
+  .swatches { gap: 2px; margin-inline: -.5rem; }
+  .app-header .switch-person, .app-header .sync-badge { min-height: 44px; }
+}

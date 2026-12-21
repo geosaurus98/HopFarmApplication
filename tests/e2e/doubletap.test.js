@@ -98,6 +98,10 @@ test('double taps save one record (sample, leaf, plant check, completion)', { ti
     await page.fill('#Row input, input#Row', '3');
     await page.fill('#Bay input, input#Bay', '5');
     await page.click('button:has-text("Spring Emergence")');
+    // Fingertip-sized targets on a phone
+    const small = await page.$$eval('.swatch, .switch-person, .sync-badge', (els) => els
+      .map((e) => e.getBoundingClientRect()).filter((r) => r.width < 44 || r.height < 44).length);
+    assert.equal(small, 0, 'colour swatches and header buttons are at least 44px');
     await doubleSubmit(page, 'form.plant-form');
     await page.waitForTimeout(1200);
     const checks = await readStore(page, 'plantChecks');
