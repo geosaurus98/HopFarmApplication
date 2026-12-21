@@ -212,3 +212,18 @@ no Time Sheets or Leave Settings rows, no Excel menu item, no Excel web address,
 ## 1.29.0 (test site)
 
 - App only. Admins and Owners see "N to check" on the home screen's H&S Reporting button and on the H&S menu's Reports (admins) button. It counts reports that are New, Open, or a hazard waiting for approval. In progress and Closed are not counted.
+
+## 1.30.1 – 1.30.8 (test site): improvements to existing screens
+
+App only: `Api.gs` and `Setup.gs` did not change, and nothing new goes in the sheets.
+
+- 1.30.1: a double tap on **Continue** saves one new mite sample, not two.
+- 1.30.2: a double tap on **Next leaf** (or Enter twice) saves the leaf once.
+- 1.30.3: the same for **Save plant check** and **Complete analysis**.
+- 1.30.4: "saved" messages clear when you move on to another screen, and fit on one line on phones.
+- 1.30.5: the leaf screen fits more counts on a phone (four and a half instead of two and a half); shorter offline note.
+- 1.30.6: result boxes two to a row on phones.
+- 1.30.7: leaf colour buttons and header buttons at least 44px on phones.
+- 1.30.8: Hazard Register Before/After labels full size and colour.
+- On `feature/timesheets` only (1.29.1): the fortnight timesheet fits a phone.
+

@@ -1,6 +1,6 @@
-# Release checklist: the redesign (1.30.0) to the workers' app
+# Release checklist: the redesign (1.30.8) to the workers' app
 
-Live today: **1.7.8** (`main`). Going live: **1.30.0** (`develop`).
+Live today: **1.7.8** (`main`). Going live: **1.30.8** (`develop`).
 New home screens and levels, Health & Safety forms (accident page 2, meeting minutes, manager sign-off, WorkSafe),
 Hazard Register, Policies, Visitor sign-in, more sample results, Needs Attention lines, and the design pass.
 **Time Sheets, Leave and the Excel feed are NOT in this release.** They are held back on the branch
@@ -47,7 +47,7 @@ Hazard Register, Policies, Visitor sign-in, more sample results, Needs Attention
    - [ ] `HsGeneralManager` and `HsSafetyManager` (the sign-off people)
 6. [ ] Check **Hop Farm → Set export email addresses…** and **Send me a test email**; **Turn on weekly backup** is still on.
 7. [ ] **Merge the app:** open a pull request **`develop` → `main`**, check it shows the redesign only, and merge it (one Netlify deploy). Wait about a minute.
-8. [ ] On a tablet: open the live app; the **"new version available"** bar appears; tap it. The version shown should be **1.30.0**.
+8. [ ] On a tablet: open the live app; the **"new version available"** bar appears; tap it. The version shown should be **1.30.8**.
 
 ## D. Right after (smoke test on LIVE)
 
@@ -57,6 +57,7 @@ Use your own sign-in. Anything you add is real data and may email real people, s
 - [ ] Mite Monitoring: open an existing sample; **do not** create new test samples.
 - [ ] H&S → Hazard Register and Policies open. (Skip sending a test report: it emails admin@. Ask one person to send a genuine one next time they have a near-miss.)
 - [ ] There is **no** Time Sheets button, and the live workbook has no Timesheets or Leave tabs.
+- [ ] Double tap: on the Sync screen tap **Sync now** twice quickly; it runs once. (The double-tap fixes for samples, leaves and plant checks are covered by the automatic tests; don't make test samples on LIVE.)
 - [ ] Offline: turn the tablet's wifi off, open the app, open an H&S form, turn wifi on: it opens quickly and a report sent offline uploads.
 
 ## E. If something goes wrong
