@@ -50,6 +50,16 @@ test('time sheets: enter a split day, see warnings, save offline, sync, see the 
     await page.waitForSelector('#tsTable');
     await page.waitForSelector('tr.filled');
     assert.equal(await page.textContent('#tsTotal'), '13.5');
+    // On a phone the fortnight fits the screen: no sideways scrolling, hours and checks visible.
+    const size = page.viewportSize();
+    await page.setViewportSize({ width: 390, height: 844 });
+    const fit = await page.$eval('#tsTable', (t) => {
+      const day = t.querySelector('tr.filled');
+      const right = Math.max(...[...day.children].map((c) => c.getBoundingClientRect().right));
+      return { tableWider: t.scrollWidth - t.parentElement.clientWidth, right, vw: innerWidth };
+    });
+    assert.ok(fit.tableWider <= 0 && fit.right <= fit.vw, `fortnight fits a phone (${JSON.stringify(fit)})`);
+    await page.setViewportSize(size);
     assert.equal(g.table('Timesheets', g.setup).length, 1);
     assert.equal(g.table('TimesheetShifts', g.setup).length, 2);
 

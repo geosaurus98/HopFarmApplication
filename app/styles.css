@@ -612,3 +612,27 @@ th.divide, td.divide { border-left: 2px solid var(--muted); }
 .report-group-head { font-size: 1.05rem; margin: 0 0 .4rem; }
 .report-group summary { cursor: pointer; padding: .4rem 0; }
 .pill.fresh { background: #e8dcf8; color: #4b2a8c; }
+/* Fortnight timesheet on phones (1.29.1): each day is a two-line card instead of
+   a five-column table that ran off the side. Line 1: day and hours. Line 2: times
+   and break. Then any checks. */
+@media (max-width: 560px) {
+  .ts-table thead { display: none; }
+  .ts-table tbody tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: .75rem; padding: .55rem .6rem; border-bottom: 1px solid var(--line); min-height: var(--tap); align-items: baseline; }
+  .ts-table tbody td { border: none; padding: 0; }
+  .ts-table tbody td:nth-child(1) { grid-column: 1; grid-row: 1; }
+  .ts-table tbody td:nth-child(4) { grid-column: 2; grid-row: 1; font-weight: 700; }
+  .ts-table tbody td:nth-child(4):not(:empty)::after { content: ' hrs'; font-weight: 600; }
+  .ts-table tbody td:nth-child(2) { grid-column: 1; grid-row: 2; }
+  .ts-table tbody td:nth-child(3) { grid-column: 2; grid-row: 2; color: var(--muted); }
+  .ts-table tbody td:nth-child(3):not(:empty)::before { content: 'Break '; }
+  .ts-table tbody td:nth-child(5) { grid-column: 1 / -1; grid-row: 3; }
+  .ts-table tbody td:empty { display: none; }
+  /* The › / + arrow sits at the right of the whole day, not on a line of its own. */
+  .ts-table tbody tr { position: relative; padding-right: 2.2rem; }
+  .ts-table .ts-warn { position: static; padding-right: 0; }
+  .ts-table tbody td.ts-warn:not(:has(div, .pill)) { display: contents; }
+  .ts-table tfoot tr { display: flex; justify-content: space-between; padding: .6rem; border-top: 2px solid var(--text); }
+  .ts-table tfoot td { border: none; padding: 0; }
+  .ts-table tfoot td:empty { display: none; }
+  .ts-table tfoot td.num::after { content: ' hrs'; }
+}
