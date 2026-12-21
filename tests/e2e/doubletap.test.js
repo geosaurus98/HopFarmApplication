@@ -52,6 +52,25 @@ test('double taps save one record (sample, leaf, plant check, completion)', { ti
     assert.equal(new URL(page.url()).search, '', 'the page was not reloaded by the ignored tap');
     const sampleId = samples[0].SampleID;
 
+    // ---- Next leaf ----
+    await page.goto(`${url}/#/leaf/${sampleId}/new`);
+    await page.waitForSelector('.leaf-form');
+    await page.fill('#TetranychusCount', '3');
+    await doubleSubmit(page, '.leaf-form');
+    await page.waitForSelector('#leafNumber:has-text("2")');
+    await page.waitForTimeout(500);
+    let leaves = await readStore(page, 'leaves');
+    assert.deepEqual(leaves.map((l) => l.LeafNumber), [1], 'one leaf saved');
+    assert.equal(leaves[0].TetranychusCount, 3);
+    // Enter pressed twice on the last count field
+    await page.focus('#BeneficialOtherCount');
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Enter');
+    await page.waitForSelector('#leafNumber:has-text("3")');
+    await page.waitForTimeout(500);
+    leaves = await readStore(page, 'leaves');
+    assert.deepEqual(leaves.map((l) => l.LeafNumber).sort(), [1, 2], 'Enter twice saves leaf 2 once');
+
     assert.deepEqual(errors, []);
   } finally {
     await browser.close();

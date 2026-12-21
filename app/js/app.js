@@ -1169,7 +1169,10 @@ async function viewLeaf(sampleId, leafId) {
   /** Has anything been entered on this (new) leaf? */
   const touched = () => Object.values(readLeaf()).some((v) => v !== '0' && v !== '') || comment.value.trim() || photo.newPhoto;
 
-  async function save(mode) {
+  // One save per leaf: a double tap on Next leaf (or Enter pressed twice) must not
+  // store the same leaf twice. Returns true once saved.
+  const save = savesOnce(saveLeaf);
+  async function saveLeaf(mode) {
     const freshLeaves = await db.getAll('leaves', 'SampleID', sampleId);
     const counts = readLeaf();
     const draft = { ...counts, LeafAnalysisID: existing?.LeafAnalysisID, LeafNumber: isNew ? L.nextLeafNumber(freshLeaves) : leafNumber };
