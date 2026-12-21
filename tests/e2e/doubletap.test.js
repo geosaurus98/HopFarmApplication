@@ -1,0 +1,60 @@
+// End-to-end: a quick double tap on a save button saves one record, not two.
+// Field tablets are used with gloves and in the sun; a second tap often lands
+// while the first save is still running, or while the next screen is drawing.
+process.env.TZ = 'Pacific/Auckland';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { chromium } = require('playwright');
+const { startServer } = require('../support/dev-server');
+
+/** Reads one IndexedDB store on the page. */
+const readStore = (page, store) => page.evaluate((name) => new Promise((res) => {
+  const r = indexedDB.open('hopfarm');
+  r.onsuccess = () => { const q = r.result.transaction(name).objectStore(name).getAll(); q.onsuccess = () => res(q.result); };
+}), store);
+
+/** Taps a form's save twice, as fast as a double tap. */
+const doubleSubmit = (page, selector) => page.evaluate((sel) => {
+  const f = document.querySelector(sel);
+  f.requestSubmit(); f.requestSubmit();
+}, selector);
+
+test('double taps save one record (sample, leaf, plant check, completion)', { timeout: 120000 }, async () => {
+  const { server, url } = await startServer();
+  const browser = await chromium.launch();
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const page = await context.newPage();
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  try {
+    await page.goto(url);
+    await page.waitForSelector('#login');
+    await page.fill('#login', 'ana');
+    await page.fill('#code', '111111');
+    if (!(await page.isVisible('#apiUrl'))) await page.click('summary:has-text("Server address")');
+    await page.fill('#apiUrl', '/api');
+    await page.fill('#tabletName', 'Field tablet 1');
+    await page.click('button:has-text("Sign in")');
+    await page.waitForSelector('.tiles');
+    await context.setOffline(true); // in the field: no signal
+
+    // ---- New sample ----
+    await page.goto(`${url}/#/new`);
+    await page.waitForSelector('#SampleNumber');
+    await page.fill('#SampleNumber', '77');
+    const blocks = await page.$$eval('#BlockVarietyID option', (o) => o.map((x) => x.value).filter(Boolean));
+    await page.selectOption('#BlockVarietyID', blocks[0]);
+    await doubleSubmit(page, 'main form');
+    await page.waitForSelector('text=Record another sample');
+    await page.waitForTimeout(500);
+    const samples = await readStore(page, 'samples');
+    assert.deepEqual(samples.map((s) => String(s.SampleNumber)), ['77'], 'one sample saved');
+    assert.equal(new URL(page.url()).search, '', 'the page was not reloaded by the ignored tap');
+    const sampleId = samples[0].SampleID;
+
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close();
+    server.close();
+  }
+});

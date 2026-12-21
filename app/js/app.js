@@ -2,7 +2,7 @@ import * as db from './db.js';
 import * as L from './logic.js';
 import { STATUS, COUNT_FIELDS, can } from './logic.js';
 import { api, sync, syncSoon, onStatus, refreshCounts, startAutoSync, fetchLeaves, AuthError, OfflineError, getStatus } from './sync.js';
-import { h, svg, mount, toast, confirmDialog, choiceDialog, contentDialog, fmtDate, fmtDateTime, fmtAgo, pct, field, statusPill, progressBar, clearErrorsOnEdit } from './ui.js';
+import { h, svg, mount, toast, guarded, savesOnce, confirmDialog, choiceDialog, contentDialog, fmtDate, fmtDateTime, fmtAgo, pct, field, statusPill, progressBar, clearErrorsOnEdit } from './ui.js';
 import { DEFAULT_API_URL, APP_VERSION, IS_LIVE_APP, LIVE_API_URL, PREVIOUS_API_URLS, MOVED_API_URLS } from './config.js';
 import { initPlant, plantRoutes } from './plant.js';
 import { initRegister } from './register.js';
@@ -789,7 +789,8 @@ async function viewSampleForm(id) {
   updateTarget();
   updateDup();
 
-  form.addEventListener('submit', async (e) => {
+  // A quick second tap on Continue must not save the sample twice.
+  form.addEventListener('submit', savesOnce(async (e) => {
     e.preventDefault();
     const b = currentBlock();
     const blockChanged = !existing || blockSel.value !== existing.BlockVarietyID;
@@ -824,12 +825,13 @@ async function viewSampleForm(id) {
     if (existing) {
       const patch = {};
       for (const [k, v] of Object.entries(values)) if (String(existing[k] ?? '') !== String(v ?? '')) patch[k] = v;
-      if (!Object.keys(patch).length) return go(`#/sample/${existing.SampleID}`);
+      if (!Object.keys(patch).length) { go(`#/sample/${existing.SampleID}`); return true; }
       const record = { ...existing, ...patch, Season: L.seasonOf(values.CollectionDate) };
       await db.saveChanges([{ table: 'Samples', record, patch }], photos);
       syncSoon();
       toast('Changes saved.');
-      return go(`#/sample/${existing.SampleID}`);
+      go(`#/sample/${existing.SampleID}`);
+      return true;
     }
 
     const record = {
@@ -844,7 +846,8 @@ async function viewSampleForm(id) {
     await db.saveChanges([{ table: 'Samples', record, patch, isNew: true }], photos);
     syncSoon();
     savedSampleScreen(record);
-  });
+    return true;
+  }));
 
   mount(main(),
     h('div', { class: 'page-head' },

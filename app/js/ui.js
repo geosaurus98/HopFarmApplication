@@ -42,9 +42,29 @@ export function mount(root, ...children) {
 export function guarded(fn) {
   let busy = false;
   return async (...args) => {
-    if (busy) return undefined;
+    // An ignored form submit must still be stopped, or the browser reloads the page.
+    if (busy) { args[0]?.preventDefault?.(); return undefined; }
     busy = true;
     try { return await fn(...args); } finally { busy = false; }
+  };
+}
+
+/**
+ * For "save" buttons that leave the screen: like guarded(), and once the handler
+ * returns true (saved) every later tap is ignored too, so a tap that lands while
+ * the next screen is still drawing can't save a second copy.
+ */
+export function savesOnce(fn) {
+  let busy = false;
+  let saved = false;
+  return async (...args) => {
+    if (busy || saved) { args[0]?.preventDefault?.(); return undefined; }
+    busy = true;
+    try {
+      const result = await fn(...args);
+      if (result === true) saved = true;
+      return result;
+    } finally { busy = false; }
   };
 }
 
