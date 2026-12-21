@@ -596,3 +596,7 @@ th.divide, td.divide { border-left: 2px solid var(--muted); }
   .swatches { gap: 2px; margin-inline: -.5rem; }
   .app-header .switch-person, .app-header .sync-badge { min-height: 44px; }
 }
+/* Hazard Register easier to read outdoors (1.30.8): no text under 15px, full-strength colour. */
+.risk-chip { font-size: 1rem; }
+.risk-chip small { font-size: inherit; opacity: 1; }
+.hz-body .muted.small { font-size: .95rem; }

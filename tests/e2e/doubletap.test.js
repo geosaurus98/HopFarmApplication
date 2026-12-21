@@ -114,6 +114,16 @@ test('double taps save one record (sample, leaf, plant check, completion)', { ti
     await page.waitForSelector('#syncNow');
     assert.equal(await page.$('#toast.show'), null, 'the saved message is not left over the next screen');
 
+    // ---- Hazard Register readable outdoors: no text under 15px ----
+    await context.setOffline(false);
+    await page.goto(`${url}/#/hs/hazard-register`);
+    await page.waitForSelector('.hazard-card');
+    await page.click('.hazard-card summary');
+    const smallest = await page.$$eval('.hazard-list *', (els) => Math.min(...els
+      .filter((e) => [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim()) && e.getBoundingClientRect().width)
+      .map((e) => parseFloat(getComputedStyle(e).fontSize))));
+    assert.ok(smallest >= 15, `smallest Hazard Register text is ${smallest}px`);
+
     assert.deepEqual(errors, []);
   } finally {
     await browser.close();
