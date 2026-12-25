@@ -124,6 +124,31 @@ test('double taps save one record (sample, leaf, plant check, completion)', { ti
       .map((e) => parseFloat(getComputedStyle(e).fontSize))));
     assert.ok(smallest >= 15, `smallest Hazard Register text is ${smallest}px`);
 
+    // ---- Hazard Register risk in words: card line, key, and numbers in the detail ----
+    const riskText = (id) => page.$eval(`#hazard-${id} .hz-risk`, (e) => e.textContent.replace(/\s+/g, ' ').trim());
+    const checkRegister = async () => {
+      assert.equal(await page.$eval('#riskKey', (e) => e.textContent.replace(/\s+/g, ' ').trim()), 'Low 1–4 · Medium 5–9 · High 10+');
+      assert.deepEqual(await page.$$eval('#riskKey .risk-word', (els) => els.map((e) => e.className)), ['risk-word green', 'risk-word amber', 'risk-word red']);
+      assert.equal(await riskText(1), 'Risk: High → Medium with controls');
+      assert.deepEqual(await page.$$eval('#hazard-1 .hz-risk .risk-word', (els) => els.map((e) => e.className)), ['risk-word red', 'risk-word amber']);
+      assert.equal(await riskText(2), 'Risk: Medium → Low with controls');
+      assert.equal(await riskText(22), 'Risk: Medium (controls in place)');
+      assert.equal(await page.$$eval('.hazard-card summary', (els) => els.filter((e) => /Before|After/.test(e.textContent)).length), 0, 'no Before/After pills');
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'no sideways scrolling on a phone');
+      await page.click('#hazard-5 summary');
+      const detail = await page.$$eval('#hazard-5 .hz-rating', (els) => els.map((e) => e.textContent.replace(/\s+/g, ' ').trim()));
+      assert.deepEqual(detail, ['Without controls: 9 (Medium)How likely: Possible · How bad: Moderate', 'With controls: 4 (Low)How likely: Unlikely · How bad: Minor']);
+    };
+    await checkRegister();
+    // Offline: the copy saved on this tablet shows the same
+    await context.setOffline(true);
+    await page.goto(`${url}/#/hs`);
+    await page.goto(`${url}/#/hs/hazard-register`);
+    await page.waitForSelector('#hazard-1 .hz-risk');
+    assert.match(await page.textContent('main'), /Showing the copy saved on this tablet/);
+    await checkRegister();
+    await context.setOffline(false);
+
     assert.deepEqual(errors, []);
   } finally {
     await browser.close();

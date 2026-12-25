@@ -478,13 +478,7 @@ table.timeline td:first-child, table.timeline th:first-child { text-align: left;
 .hazard-card summary::-webkit-details-marker { display: none; }
 .hz-id { font-weight: 700; color: var(--green); }
 .hz-name { font-weight: 650; flex: 1 1 12rem; }
-.hz-chips { display: flex; gap: .4rem; }
 .hz-body { padding: 0 .9rem .8rem; }
-.risk-chip { display: inline-block; padding: .2rem .55rem; border-radius: 999px; font-weight: 700; font-size: .95rem; }
-.risk-chip small { font-weight: 600; opacity: .8; }
-.risk-chip.green { background: #cfeccf; color: #14501a; }
-.risk-chip.amber { background: #ffe2a8; color: #6b4300; }
-.risk-chip.red { background: #f7b7b7; color: #7a0c0c; }
 
 /* Policies */
 .policy-text { line-height: 1.5; }
@@ -597,6 +591,18 @@ th.divide, td.divide { border-left: 2px solid var(--muted); }
   .app-header .switch-person, .app-header .sync-badge { min-height: 44px; }
 }
 /* Hazard Register easier to read outdoors (1.30.8): no text under 15px, full-strength colour. */
-.risk-chip { font-size: 1rem; }
-.risk-chip small { font-size: inherit; opacity: 1; }
 .hz-body .muted.small { font-size: .95rem; }
+/* Hazard Register risk in words (1.31.0): Low / Medium / High, coloured the same
+   in the card line, the detail lines and the key. Light fill + dark text so it
+   reads in sunlight. */
+.risk-word { display: inline-block; padding: 0 .4rem; border-radius: 6px; font-weight: 800; line-height: 1.5; }
+.risk-word.green { background: #cfeccf; color: #14501a; }
+.risk-word.amber { background: #ffe2a8; color: #6b4300; }
+.risk-word.red { background: #f7b7b7; color: #7a0c0c; }
+.hz-risk { flex: 1 0 100%; font-weight: 600; color: var(--text); line-height: 1.7; }
+.nowrap { white-space: nowrap; }
+.hz-rating { margin: .5rem 0; }
+.hz-rating p { margin: 0; line-height: 1.7; }
+.hz-rating .hz-lc { color: #3f4a44; }
+.risk-key { margin: .5rem 0 0; font-weight: 600; line-height: 1.8; }
+

@@ -10,8 +10,34 @@ export function initRegister(context) { ctx = context; }
 const LIKELIHOOD_NAMES = ['Rarely', 'Unlikely', 'Possible', 'Probable', 'Almost certain'];
 const CONSEQUENCE_NAMES = ['Insignificant', 'Minor', 'Moderate', 'Major', 'Catastrophic'];
 
-const chip = (label, rating, colour) => h('span', { class: `risk-chip ${String(colour).toLowerCase()}`, title: `${label}: ${rating} (${colour})` },
-  h('small', {}, label), ' ', String(rating));
+/** A band word ("High") in its colour. */
+const bandWord = (b, text = b.band) => h('span', { class: `risk-word ${b.colour.toLowerCase()}` }, text);
+
+const tail = (text) => h('span', { class: 'nowrap' }, text);
+
+/** Card line: "Risk: High → Medium with controls", or "Risk: Medium (controls in place)". */
+function riskLine(hz) {
+  const { before, after, same } = L.riskSummary(hz.rating, hz.ratingControlled);
+  const parts = !before && !after ? ['not rated yet']
+    : same ? [bandWord(after), ' ', tail('(controls in place)')]
+      : before && after ? [bandWord(before), ' → ', bandWord(after), ' with controls']
+        : before ? [bandWord(before), ' without controls'] : [bandWord(after), ' with controls'];
+  return h('span', { class: 'hz-risk' }, 'Risk: ', ...parts);
+}
+
+/** Detail lines: "Without controls: 12 (High)", then "How likely: Probable · How bad: Moderate". */
+function ratingLine(label, rating, likelihood, consequence) {
+  const b = L.riskBand(rating);
+  const lk = LIKELIHOOD_NAMES[Number(likelihood) - 1];
+  const cq = CONSEQUENCE_NAMES[Number(consequence) - 1];
+  return h('div', { class: 'hz-rating' },
+    h('p', {}, h('strong', {}, `${label}: `), b ? bandWord(b, `${Number(rating)} (${b.band})`) : 'not rated'),
+    lk && cq ? h('p', { class: 'hz-lc' }, tail(`How likely: ${lk}`), ' · ', tail(`How bad: ${cq}`)) : null);
+}
+
+/** The key under the search box: Low 1–4 · Medium 5–9 · High 10+. */
+const riskKey = () => h('p', { class: 'risk-key', id: 'riskKey', 'aria-label': 'Risk levels' },
+  ...L.RISK_BANDS.flatMap((b, i) => [i ? ' · ' : '', bandWord(b, `${b.band} ${L.riskBandRange(b)}`)]));
 
 /** Loads the register: from the server when online, otherwise the copy kept on this tablet. */
 async function loadHazards({ visitor }) {
@@ -35,12 +61,11 @@ function hazardCard(hz) {
   return h('details', { class: 'hazard-card', id: `hazard-${hz.id}` },
     h('summary', {},
       h('span', { class: 'hz-id' }, `#${hz.id}`), h('span', { class: 'hz-name' }, hz.hazard),
-      h('span', { class: 'hz-chips' }, chip('Before', hz.rating, hz.colour), chip('After', hz.ratingControlled, hz.colourControlled))),
+      riskLine(hz)),
     h('div', { class: 'hz-body' },
       h('p', {}, h('strong', {}, 'What could happen: '), hz.outcome),
-      h('p', { class: 'muted small' },
-        `Before controls: ${LIKELIHOOD_NAMES[hz.likelihood - 1] || hz.likelihood} × ${CONSEQUENCE_NAMES[hz.consequence - 1] || hz.consequence}. `,
-        `With controls: ${LIKELIHOOD_NAMES[hz.likelihoodControlled - 1] || hz.likelihoodControlled} × ${CONSEQUENCE_NAMES[hz.consequenceControlled - 1] || hz.consequenceControlled}.`),
+      ratingLine('Without controls', hz.rating, hz.likelihood, hz.consequence),
+      ratingLine('With controls', hz.ratingControlled, hz.likelihoodControlled, hz.consequenceControlled),
       h('h3', {}, 'Controls'),
       h('ul', {}, hz.controls.map((c) => h('li', {}, c))),
       h('p', { class: 'muted small' }, `Last updated ${hz.lastUpdate || '—'} · Next review ${hz.nextReview || '—'}`,
@@ -54,7 +79,7 @@ async function renderRegister({ visitor }) {
   mount(ctx.main(),
     h('h1', {}, 'Hazard Register'),
     h('p', { class: 'muted' }, 'The hazards on the farm and how we control them. Tap a hazard to see what to do.'),
-    search, note, list);
+    search, riskKey(), note, list);
   let data;
   try {
     data = await loadHazards({ visitor });

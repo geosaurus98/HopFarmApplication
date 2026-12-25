@@ -757,3 +757,34 @@ export function addDays(isoDate, n) {
   const t = new Date(Date.UTC(y, m - 1, d + n));
   return t.toISOString().slice(0, 10);
 }
+
+// ---------------------------------------------------------------------------
+// Hazard risk bands (Hazard Register, H&S forms). One rule everywhere:
+// Low 1–4 (green), Medium 5–9 (amber), High 10+ (red). Rating = likelihood × consequence.
+// ---------------------------------------------------------------------------
+export const RISK_BANDS = Object.freeze([
+  Object.freeze({ band: 'Low', colour: 'Green', min: 1, max: 4 }),
+  Object.freeze({ band: 'Medium', colour: 'Amber', min: 5, max: 9 }),
+  Object.freeze({ band: 'High', colour: 'Red', min: 10, max: Infinity }),
+]);
+
+/** The band for a risk rating, or null when there is no usable rating. */
+export function riskBand(rating) {
+  if (rating === '' || rating === null || rating === undefined) return null;
+  const n = Number(rating);
+  if (!Number.isFinite(n) || n <= 0) return null;
+  return RISK_BANDS.find((b) => n <= b.max) || null;
+}
+
+/** "1–4", "5–9", "10+" for the key. */
+export const riskBandRange = (b) => (b.max === Infinity ? `${b.min}+` : `${b.min}–${b.max}`);
+
+/**
+ * The one-line summary on a hazard card, as parts so each band word can be coloured.
+ * Returns e.g. { before: High, after: Medium, same: false }; a missing rating is null.
+ */
+export function riskSummary(ratingBefore, ratingAfter) {
+  const before = riskBand(ratingBefore);
+  const after = riskBand(ratingAfter);
+  return { before, after, same: !!before && !!after && before.band === after.band };
+}

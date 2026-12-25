@@ -336,3 +336,21 @@ test('levels: Trainee < User < Admin < Owner; Trainees get Health & Safety only'
   assert.equal(L.can('Trainee', 'createSample'), true);
   assert.equal(L.can('Trainee', 'reports'), false);
 });
+
+// ---- Hazard risk bands (one rule for the list, the detail view and the key) ----
+test('riskBand: Low 1–4 green, Medium 5–9 amber, High 10+ red', () => {
+  const band = (n) => L.riskBand(n)?.band ?? null;
+  assert.deepEqual([1, 4, 5, 9, 10, 25].map(band), ['Low', 'Low', 'Medium', 'Medium', 'High', 'High']);
+  assert.equal(L.riskBand('12').band, 'High', 'a number stored as text still works');
+  assert.deepEqual(['', null, undefined, 0, 'x'].map(band), [null, null, null, null, null], 'no rating, no band');
+  assert.deepEqual(L.RISK_BANDS.map((b) => b.colour), ['Green', 'Amber', 'Red']);
+  assert.deepEqual(L.RISK_BANDS.map(L.riskBandRange), ['1–4', '5–9', '10+']);
+});
+
+test('riskSummary: before and after bands, and whether they are the same', () => {
+  const s = (a, b) => { const r = L.riskSummary(a, b); return [r.before?.band ?? null, r.after?.band ?? null, r.same]; };
+  assert.deepEqual(s(12, 6), ['High', 'Medium', false]);
+  assert.deepEqual(s(9, 6), ['Medium', 'Medium', true]);
+  assert.deepEqual(s(12, ''), ['High', null, false]);
+  assert.deepEqual(s('', ''), [null, null, false]);
+});

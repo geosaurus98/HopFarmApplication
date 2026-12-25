@@ -227,3 +227,12 @@ App only: `Api.gs` and `Setup.gs` did not change, and nothing new goes in the sh
 - 1.30.8: Hazard Register Before/After labels full size and colour.
 - On `feature/timesheets` only (1.29.1): the fortnight timesheet fits a phone.
 
+
+## 1.31.0 (test site): Hazard Register risk in words
+
+App only: `Api.gs` and `Setup.gs` did not change, and the Hazards columns are the same.
+
+- Each hazard card shows one line, e.g. "Risk: High → Medium with controls", or "Risk: Medium (controls in place)" when the level doesn't change. Low is green, Medium amber, High red.
+- Tapping a hazard shows the numbers: "Without controls: 12 (High)" and "With controls: 6 (Medium)", each with how likely and how bad.
+- A key under the search box: Low 1–4 · Medium 5–9 · High 10+.
+- The levels come from the rating number by one shared rule (`riskBand` in `logic.js`), also used by the New Hazard form and the hazard review. The RiskColour columns in the sheet are no longer used for the register's colours; for the current 36 hazards they agree with the rule.

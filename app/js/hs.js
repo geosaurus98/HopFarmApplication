@@ -30,7 +30,7 @@ export function riskOf(likelihood, consequence) {
   const c = CONSEQUENCES.indexOf(consequence) + 1;
   if (!l || !c) return null;
   const rating = l * c;
-  return { rating, colour: rating >= 10 ? 'Red' : rating >= 5 ? 'Amber' : 'Green' };
+  return { rating, colour: L.riskBand(rating).colour }; // shared rule: logic.js RISK_BANDS
 }
 
 const nowLocal = () => {
